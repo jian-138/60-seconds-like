@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Serif SC", "Segoe UI", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #f4f7fb;
+  background:
+    radial-gradient(circle at top, rgba(0, 229, 255, 0.18), transparent 32%),
+    radial-gradient(circle at 85% 10%, rgba(255, 197, 61, 0.16), transparent 18%),
+    linear-gradient(180deg, #07141e 0%, #061018 36%, #03070d 100%);
+}
+
+@layer base {
+  * {
+    @apply border-zinc-800;
+  }
+
+  body {
+    @apply min-h-screen bg-[#04070c] text-zinc-100;
+    background-image:
+      radial-gradient(circle at 15% 15%, rgba(61, 237, 255, 0.08), transparent 0 25%),
+      linear-gradient(180deg, rgba(3, 10, 15, 0.96), rgba(4, 6, 10, 1));
+  }
+
+  a {
+    @apply no-underline;
+  }
+
+  button {
+    @apply outline-none;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: "STSong", "Songti SC", "Times New Roman", serif;
+    letter-spacing: 0.02em;
+  }
+}
