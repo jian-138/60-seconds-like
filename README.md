@@ -1,57 +1,52 @@
-# React + TypeScript + Vite
+# 60s like
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+深海校园生存题材的 React + TypeScript + Vite 项目，LLM 接入已统一为 DeepSeek 风格环境变量。
 
-Currently, two official plugins are available:
+## 环境变量
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+在项目根目录创建 `.env.local`：
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```env
+VITE_DEEPSEEK_API_KEY=your-deepseek-api-key
+VITE_DEEPSEEK_MODEL=deepseek-v4-flash
+VITE_DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+说明：
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- `VITE_DEEPSEEK_API_KEY`：必填
+- `VITE_DEEPSEEK_MODEL`：可选，默认 `deepseek-v4-flash`
+- `VITE_DEEPSEEK_BASE_URL`：可选，默认 `https://api.deepseek.com/v1`
 
-export default tseslint.config({
-  extends: [
-    // other configs...
-    // Enable lint rules for React
-    reactX.configs['recommended-typescript'],
-    // Enable lint rules for React DOM
-    reactDom.configs.recommended,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+## 本地启动
+
+```bash
+npm install
+npm run dev
+```
+
+## 美术资产库
+
+项目已预留统一的美术资产库目录：
+
+- `public/art/backgrounds/`：游戏背景
+- `public/art/characters/`：人物立绘
+- `public/art/title/`：标题页
+- `public/art/endings/`：结局页
+
+程序侧索引文件：
+
+- `src/data/artLibrary.ts`
+
+建议流程：
+
+- 把正式图片放进 `public/art/...`
+- 在 `artLibrary` 中登记资源路径与备注
+- 参考 `artLibraryTemplate` 新增正式条目
+
+## 校验
+
+```bash
+npm run build
+npm test -- --run
 ```

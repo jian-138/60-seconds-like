@@ -1,4 +1,5 @@
-import { eventTemplates, fixedItems, initialCharacters, initialPets, randomItemPool } from "@/data/gameData";
+import { buildInitialRandomInventoryItems, buildInventoryItem, createInitialPets, fixedEndingTemplates, fixedItems, initialCharacters } from "@/data/gameData";
+import type { PetState } from "@/types/game";
 import type {
   ActiveEvent,
   CharacterEffect,
@@ -7,16 +8,20 @@ import type {
   EndingKey,
   EventChoice,
   EventHistory,
-  EventTemplate,
   ExpeditionPlan,
   ExpeditionState,
+  FreeTextJudgement,
   GameState,
+  InventoryItem,
+  LlmGeneratedEvent,
   SupplySelection,
 } from "@/types/game";
 
 const MAX_STAT = 6;
 const PET_THRESHOLD = 100;
 const MAX_MOOD = 3;
+const ENDING_THRESHOLD = 10;
+const MAX_RESOURCE = 10;
 
 function clampStat(value: number) {
   return Math.max(0, Math.min(MAX_STAT, value));
@@ -26,16 +31,24 @@ function clampMood(value: number) {
   return Math.max(0, Math.min(MAX_MOOD, value));
 }
 
+function clampResource(value: number) {
+  return Math.max(0, Math.min(MAX_RESOURCE, value));
+}
+
+function clampEnding(value: number) {
+  return Math.max(0, Math.min(ENDING_THRESHOLD, value));
+}
+
 function sample<T>(items: T[]) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-function shuffle<T>(items: T[]) {
-  return [...items].sort(() => Math.random() - 0.5);
-}
-
 function cloneCharacters(characters: CharacterState[]) {
   return characters.map((character) => ({ ...character }));
+}
+
+function cloneInventoryItems(items: InventoryItem[]) {
+  return items.map((item) => ({ ...item }));
 }
 
 function normalizeCharacter(character: CharacterState): CharacterState {
@@ -57,19 +70,47 @@ function normalizeCharacter(character: CharacterState): CharacterState {
   return next;
 }
 
-function hasItem(inventoryItems: string[], item?: string) {
-  return item ? inventoryItems.includes(item) : true;
+function createInitialInventory(randomItems: string[], hasMedkit: boolean) {
+  return {
+    items: [
+      ...buildInitialRandomInventoryItems(randomItems, hasMedkit),
+      ...fixedItems.map((name) => buildInventoryItem(name, { kind: "fixed" })),
+      buildInventoryItem("医疗箱", {
+        owned: hasMedkit,
+        kind: "medical",
+        sourceLabel: hasMedkit ? "初始获得" : "尚未获得",
+        acquiredDay: hasMedkit ? 1 : null,
+      }),
+    ],
+  };
 }
 
-function mergeInventory(items: string[], add: string[] = [], remove: string[] = []) {
-  const set = new Set(items);
-  remove.forEach((item) => set.delete(item));
-  add.forEach((item) => set.add(item));
-  return Array.from(set);
+function setInventoryOwnership(items: InventoryItem[], name: string, owned: boolean, sourceLabel?: string, acquiredDay?: number | null) {
+  const found = items.find((item) => item.name === name);
+  if (found) {
+    found.owned = owned;
+    if (sourceLabel) found.sourceLabel = sourceLabel;
+    if (typeof acquiredDay !== "undefined") found.acquiredDay = acquiredDay;
+    return;
+  }
+  items.push(
+    buildInventoryItem(name, {
+      owned,
+      kind: name === "高考试卷" ? "fixed" : name === "医疗箱" ? "medical" : "random",
+      sourceType: sourceLabel?.includes("探索") ? "expedition" : sourceLabel?.includes("事件") ? "event" : "initial",
+      sourceLabel: sourceLabel ?? (owned ? "初始获得" : "尚未获得"),
+      acquiredDay: acquiredDay ?? null,
+    }),
+  );
+}
+
+function applyInventoryChanges(state: GameState, items: InventoryItem[], add: string[] = [], remove: string[] = [], sourceLabel?: string) {
+  remove.forEach((name) => setInventoryOwnership(items, name, false));
+  add.forEach((name) => setInventoryOwnership(items, name, true, sourceLabel ?? `第 ${state.day} 天事件获得`, state.day));
 }
 
 export function getInventoryItems(state: GameState) {
-  return [...state.inventory.fixedItems, ...state.inventory.randomItems];
+  return state.inventory.items.filter((item) => item.owned).map((item) => item.name);
 }
 
 export function getLivingCharacters(state: GameState) {
@@ -98,46 +139,60 @@ export function getMoodText(mood: number) {
 }
 
 function buildInitialReport(state: Omit<GameState, "report" | "currentEvent" | "currentEnding" | "ui">): DayReport {
-  const items = state.inventory.randomItems.slice(0, 3).join("、");
+  const items = state.inventory.items
+    .filter((item) => item.kind === "random" && item.owned)
+    .slice(0, 3)
+    .map((item) => item.name)
+    .join("、");
   return {
     day: state.day,
     title: "Day 1：海景第一高中仍在营业",
     summary: "广播还能响，窗外只有海。你们决定先在教学楼里撑过第一轮混乱。",
     highlights: [
       `初始库存：Food ${state.resources.food} 罐，Water ${state.resources.water} 瓶`,
-      `固定道具：${state.inventory.fixedItems.join("、")}`,
-      `随机道具示例：${items}`,
+      `固定道具：${state.inventory.items.filter((item) => item.kind !== "random" && item.owned).map((item) => item.name).join("、")}`,
+      `随机道具示例：${items || "今天的物资还在海雾里慢慢浮现"}`,
     ],
   };
 }
 
-export function createInitialGame(llmMode: GameState["llmMode"]): GameState {
-  const randomItems = shuffle(randomItemPool).slice(0, 5);
-  const baseState = {
+export function createInitialGame(llmMode: GameState["llmMode"], initialRandomItems: string[] = [], pet2?: PetState): GameState {
+  const hasMedkit = Math.random() < 0.45;
+  const baseState: Omit<GameState, "report" | "currentEvent" | "currentEnding" | "ui"> = {
     day: 1,
     phase: "diary" as const,
     llmMode,
+    itemsGenerated: initialRandomItems.length > 0 && Boolean(pet2),
+    loadoutStatus: llmMode === "enabled" ? (initialRandomItems.length > 0 ? "ready" : "pending") : "disabled",
+    loadoutError: null,
     resources: {
       food: 4 + Math.floor(Math.random() * 4),
       water: 4 + Math.floor(Math.random() * 4),
-      medkit: true,
+      medkit: hasMedkit,
     },
     characters: cloneCharacters(initialCharacters),
-    inventory: {
-      fixedItems: [...fixedItems],
-      randomItems,
-    },
-    pets: initialPets.map((pet) => ({ ...pet })),
+    inventory: createInitialInventory(initialRandomItems, hasMedkit),
+    pets: createInitialPets(pet2).map((pet) => ({ ...pet })),
     endings: {
       vacation: 0,
-      auntie: 0,
       cancelExam: 0,
-      detention: 0,
-      transfer: 0,
+      petTakeover: 0,
     },
     expeditionPrepared: false,
     expedition: null,
     history: [] as EventHistory[],
+    narrativeChain: null,
+    dayContentLoading: false,
+    dayEventDebug: {
+      source: "idle",
+      status: "idle",
+      reason: null,
+      detail: null,
+      attempts: 0,
+      lastRequestedDay: null,
+      eventTitle: null,
+      interactionType: null,
+    },
   };
 
   return {
@@ -152,6 +207,7 @@ export function createInitialGame(llmMode: GameState["llmMode"]): GameState {
       debugOpen: false,
       diaryEnhanced: null,
       eventEnhanced: null,
+      freeTextJudgement: null,
     },
   };
 }
@@ -176,43 +232,49 @@ function applyCharacterEffect(characters: CharacterState[], effect: CharacterEff
   });
 }
 
-function eventIsEligible(template: EventTemplate, state: GameState) {
-  if (template.minDay && state.day < template.minDay) return false;
-  if (template.maxDay && state.day > template.maxDay) return false;
-  if (template.minFood && state.resources.food < template.minFood) return false;
-  if (template.minWater && state.resources.water < template.minWater) return false;
-  if (template.needsExpedition && !state.expedition?.active) return false;
-  if (template.requireItem && !hasItem(getInventoryItems(state), template.requireItem)) return false;
-  if (template.requireCharacterId && !state.characters.some((c) => c.id === template.requireCharacterId && c.state !== "dead")) return false;
-  if (template.requireSick && !state.characters.some((c) => c.sick > 0 && c.state !== "dead")) return false;
-  if (template.beforePetAdoptionId && state.pets.find((pet) => pet.id === template.beforePetAdoptionId)?.adopted) return false;
-
-  const lastEvent = state.history[state.history.length - 1];
-  if (lastEvent && lastEvent.category === template.category) return false;
-  const previous = [...state.history].reverse().find((entry) => entry.eventId === template.id);
-  if (!template.repeatable && previous) return false;
-  if (previous && template.cooldown && state.day - previous.day <= template.cooldown) return false;
-  return true;
-}
-
-export function pickEventForState(state: GameState): ActiveEvent {
-  const inventoryItems = getInventoryItems(state);
-  const eligible = eventTemplates.filter((template) => eventIsEligible(template, state));
-  const pool = eligible.length > 0 ? eligible : eventTemplates.filter((template) => hasItem(inventoryItems, template.requireItem));
-  const weighted = pool.flatMap((template) => Array.from({ length: Math.max(1, Math.round(template.weight * 10)) }, () => template));
-  const chosen = sample(weighted);
+function toActiveEvent(event: LlmGeneratedEvent, state: GameState): ActiveEvent {
+  const fixedEnding = pickFixedEndingEvent(state);
+  if (fixedEnding) return fixedEnding;
 
   return {
-    id: chosen.id,
-    title: chosen.title,
-    description: chosen.description,
-    category: chosen.category,
-    interactionType: chosen.interactionType,
-    tags: chosen.tags,
-    choices: chosen.choices.map((choice) => ({
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    category: event.category,
+    interactionType: event.interactionType,
+    tags: event.tags,
+    chain: event.chain,
+    choices: event.choices.map((choice) => ({
       ...choice,
-      disabledReason: choice.requiredItem && !inventoryItems.includes(choice.requiredItem) ? `缺少 ${choice.requiredItem}` : undefined,
+      disabledReason: getChoiceDisabledReason(state, choice),
     })),
+  };
+}
+
+export function pickEventForState(state: GameState, pendingDayEvent?: LlmGeneratedEvent | null): ActiveEvent {
+  const fixedEnding = pickFixedEndingEvent(state);
+  if (fixedEnding) return fixedEnding;
+  if (pendingDayEvent) return toActiveEvent(pendingDayEvent, state);
+  throw new Error("pickEventForState() 缺少 pendingDayEvent，且没有可触发的固定结局。");
+}
+
+function pickFixedEndingEvent(state: GameState) {
+  const priority: Array<{ key: EndingKey; eventId: string }> = [
+    { key: "vacation", eventId: "ending_vacation" },
+    { key: "cancelExam", eventId: "ending_cancel_exam" },
+    { key: "petTakeover", eventId: "ending_pet_takeover" },
+  ];
+  const matched = priority
+    .filter((item) => state.endings[item.key] >= ENDING_THRESHOLD)
+    .sort((left, right) => state.endings[right.key] - state.endings[left.key])[0];
+  if (!matched) return null;
+  const found = fixedEndingTemplates.find((template) => template.id === matched.eventId);
+  if (!found) return null;
+  if (matched.key !== "petTakeover") return found;
+  const randomPet = state.pets[1];
+  return {
+    ...found,
+    description: randomPet ? found.description.replace("你收养的宠物", `${randomPet.name} 和其他宠物`) : found.description,
   };
 }
 
@@ -222,8 +284,7 @@ export function applySupplySelection(state: GameState, selection: SupplySelectio
     characters: cloneCharacters(state.characters),
     resources: { ...state.resources },
     inventory: {
-      fixedItems: [...state.inventory.fixedItems],
-      randomItems: [...state.inventory.randomItems],
+      items: cloneInventoryItems(state.inventory.items),
     },
   };
 
@@ -246,7 +307,7 @@ export function applySupplySelection(state: GameState, selection: SupplySelectio
     if (current.medkit && next.resources.medkit && character.state !== "mad") {
       next.resources.medkit = false;
       character.sick = 0;
-      next.inventory.fixedItems = next.inventory.fixedItems.filter((item) => item !== "医疗箱");
+      setInventoryOwnership(next.inventory.items, "医疗箱", false, "已消耗");
     }
   });
 
@@ -255,6 +316,10 @@ export function applySupplySelection(state: GameState, selection: SupplySelectio
 }
 
 export function applyExpeditionPlan(state: GameState, plan: ExpeditionPlan): GameState {
+  if (state.expedition?.active) {
+    return state;
+  }
+
   const next: GameState = {
     ...state,
     characters: cloneCharacters(state.characters),
@@ -291,8 +356,7 @@ function resolveExpedition(state: GameState, highlights: string[]) {
     characters: cloneCharacters(state.characters),
     resources: { ...state.resources },
     inventory: {
-      fixedItems: [...state.inventory.fixedItems],
-      randomItems: [...state.inventory.randomItems],
+      items: cloneInventoryItems(state.inventory.items),
     },
     expedition: null as ExpeditionState | null,
   };
@@ -390,29 +454,55 @@ export function buildDiaryReport(state: GameState, previousHistory?: EventHistor
   };
 }
 
-function applyChoiceToState(state: GameState, choice: EventChoice) {
+export function createNarrativeChain(
+  chainInfo: NonNullable<FreeTextJudgement["chain"]>,
+  state: GameState,
+  playerInput?: string,
+  endingKey?: EndingKey,
+): NonNullable<GameState["narrativeChain"]> {
+  return {
+    active: true,
+    arcId: chainInfo.arcId,
+    dayStarted: state.day,
+    theme: chainInfo.theme,
+    currentDay: 1,
+    maxDays: chainInfo.maxDays,
+    endingKey,
+    triggeredByFreeText: Boolean(playerInput),
+    playerInput,
+  };
+}
+
+export function applyLlmChoiceEffects(state: GameState, choice: EventChoice) {
   const next: GameState = {
     ...state,
     resources: { ...state.resources },
     characters: cloneCharacters(state.characters),
     inventory: {
-      fixedItems: [...state.inventory.fixedItems],
-      randomItems: [...state.inventory.randomItems],
+      items: cloneInventoryItems(state.inventory.items),
     },
     pets: state.pets.map((pet) => ({ ...pet })),
     endings: { ...state.endings },
   };
 
+  if (choice.consumesResource === "food" && next.resources.food > 0) next.resources.food -= 1;
+  if (choice.consumesResource === "water" && next.resources.water > 0) next.resources.water -= 1;
+  if (choice.consumesResource === "medkit" && next.resources.medkit) {
+    next.resources.medkit = false;
+    setInventoryOwnership(next.inventory.items, "医疗箱", false, "已消耗");
+  }
+
   if (choice.resourceDelta?.food) next.resources.food += choice.resourceDelta.food;
   if (choice.resourceDelta?.water) next.resources.water += choice.resourceDelta.water;
+  next.resources.food = clampResource(next.resources.food);
+  next.resources.water = clampResource(next.resources.water);
   choice.characterEffects?.forEach((effect) => applyCharacterEffect(next.characters, effect));
   next.characters = next.characters.map(normalizeCharacter);
 
-  next.inventory.fixedItems = mergeInventory(next.inventory.fixedItems, choice.inventoryAdd, choice.inventoryRemove);
-  next.inventory.randomItems = mergeInventory(next.inventory.randomItems, choice.inventoryAdd, choice.inventoryRemove);
+  applyInventoryChanges(state, next.inventory.items, choice.inventoryAdd, choice.inventoryRemove);
 
   Object.entries(choice.endingDelta ?? {}).forEach(([key, value]) => {
-    next.endings[key as EndingKey] += value ?? 0;
+    next.endings[key as EndingKey] = clampEnding(next.endings[key as EndingKey] + (value ?? 0));
   });
 
   Object.entries(choice.petProgress ?? {}).forEach(([petId, amount]) => {
@@ -437,17 +527,77 @@ function applyChoiceToState(state: GameState, choice: EventChoice) {
   return next;
 }
 
-function getEndingLabel(endings: GameState["endings"]) {
-  const winner = (Object.entries(endings) as Array<[EndingKey, number]>).find(([, value]) => value >= 100);
-  if (!winner) return null;
-  const labels: Record<EndingKey, string> = {
-    vacation: "《终于放假》",
-    auntie: "《阿姨万岁》",
-    cancelExam: "《高考取消》",
-    detention: "《永久留校》",
-    transfer: "《转学成功》",
+export function applyFreeTextJudgement(state: GameState, judgement: FreeTextJudgement, playerInput: string) {
+  const next: GameState = {
+    ...state,
+    resources: { ...state.resources },
+    characters: cloneCharacters(state.characters),
+    inventory: {
+      items: cloneInventoryItems(state.inventory.items),
+    },
+    endings: { ...state.endings },
+    ui: {
+      ...state.ui,
+      freeTextJudgement: judgement,
+    },
   };
-  return labels[winner[0]];
+
+  if (judgement.sideEffects.resourceDelta?.food) {
+    next.resources.food = clampResource(next.resources.food + judgement.sideEffects.resourceDelta.food);
+  }
+  if (judgement.sideEffects.resourceDelta?.water) {
+    next.resources.water = clampResource(next.resources.water + judgement.sideEffects.resourceDelta.water);
+  }
+  judgement.sideEffects.characterEffects?.forEach((effect) => applyCharacterEffect(next.characters, effect));
+  next.characters = next.characters.map(normalizeCharacter);
+
+  if (judgement.triggersChain && judgement.chain) {
+    next.narrativeChain = createNarrativeChain(judgement.chain, state, playerInput);
+  }
+
+  return next;
+}
+
+function getEndingLabel(active: ActiveEvent) {
+  if (active.id === "ending_vacation") return "《终于放假》";
+  if (active.id === "ending_cancel_exam") return "《高考取消》";
+  if (active.id === "ending_pet_takeover") return "《宠物占领学校》";
+  return active.title;
+}
+
+function getChoiceDisabledReason(state: GameState, choice: EventChoice) {
+  const inventoryItems = getInventoryItems(state);
+  if (choice.requiredItem && !inventoryItems.includes(choice.requiredItem)) {
+    return `缺少 ${choice.requiredItem}`;
+  }
+  if (choice.consumesResource === "food" && state.resources.food < 1) return "Food 不足";
+  if (choice.consumesResource === "water" && state.resources.water < 1) return "Water 不足";
+  if (choice.consumesResource === "medkit" && !state.resources.medkit) return "医疗箱不足";
+  return undefined;
+}
+
+function buildEndingGameOver(applied: GameState, historyEntry: EventHistory, active: ActiveEvent, result: string) {
+  const ending = getEndingLabel(active);
+  return {
+    ...applied,
+    currentEvent: null,
+    phase: "game_over" as const,
+    currentEnding: ending,
+    history: [...applied.history, historyEntry],
+    report: {
+      day: applied.day,
+      title: ending,
+      summary: result,
+      highlights: [result, "深海广播把这件事写进了学校最后一份通报。"],
+    },
+    ui: {
+      ...applied.ui,
+      activeOverlay: "game_over" as const,
+      hasUnreadDiary: false,
+      diaryEnhanced: null,
+      eventEnhanced: null,
+    },
+  };
 }
 
 export function resolveEventChoice(state: GameState, choiceId: string): GameState {
@@ -456,38 +606,38 @@ export function resolveEventChoice(state: GameState, choiceId: string): GameStat
   const choice = active.choices.find((item) => item.id === choiceId);
   if (!choice || choice.disabledReason) return state;
 
-  const applied = applyChoiceToState(state, choice);
+  const applied = applyLlmChoiceEffects(state, choice);
+  let nextChain = applied.narrativeChain;
+  let historyResult = choice.result;
+
+  if (state.narrativeChain?.active) {
+    if (!choice.isChainCorrect) {
+      nextChain = null;
+      historyResult = `${choice.result} 事件链当场断裂了。`;
+    } else if (state.narrativeChain.currentDay >= state.narrativeChain.maxDays) {
+      if (state.narrativeChain.endingKey) {
+        applied.endings[state.narrativeChain.endingKey] = clampResource(applied.endings[state.narrativeChain.endingKey] + 2);
+      }
+      nextChain = null;
+    } else {
+      nextChain = {
+        ...state.narrativeChain,
+        currentDay: state.narrativeChain.currentDay + 1,
+      };
+    }
+  }
   const historyEntry: EventHistory = {
     day: state.day,
     eventId: active.id,
     category: active.category,
     title: active.title,
     choiceId: choice.id,
-    result: choice.result,
+    result: historyResult,
   };
 
-  const ending = getEndingLabel(applied.endings);
-  if (ending) {
-    return {
-      ...applied,
-      currentEvent: null,
-      phase: "game_over",
-      currentEnding: ending,
-      history: [...applied.history, historyEntry],
-      report: {
-        day: state.day,
-        title: ending,
-        summary: "你们终于从荒诞的深海校园秩序里撬开了一条通路。",
-        highlights: [choice.result, "这不是最合理的结局，但一定是最有校内风格的。"],
-      },
-      ui: {
-        ...applied.ui,
-        activeOverlay: "game_over",
-        hasUnreadDiary: false,
-        diaryEnhanced: null,
-        eventEnhanced: null,
-      },
-    };
+  applied.narrativeChain = nextChain;
+  if (active.category === "ENDING") {
+    return buildEndingGameOver(applied, historyEntry, active, choice.result);
   }
 
   const advanced = {
@@ -506,6 +656,7 @@ export function buildDebugSnapshot(state: GameState) {
     resources: state.resources,
     expedition: state.expedition,
     endings: state.endings,
+    inventory: state.inventory.items,
     characters: state.characters.map((character) => ({
       name: character.name,
       state: character.state,
@@ -517,5 +668,34 @@ export function buildDebugSnapshot(state: GameState) {
     })),
     pets: state.pets,
     lastHistory: state.history.slice(-3),
+    dayEventDebug: state.dayEventDebug,
   };
+}
+
+export function resolveFreeTextJudgement(state: GameState, playerInput: string): GameState {
+  const active = state.currentEvent;
+  const judgement = state.ui.freeTextJudgement;
+  if (!active || !judgement) return state;
+
+  const applied = applyFreeTextJudgement(state, judgement, playerInput);
+  const historyEntry: EventHistory = {
+    day: state.day,
+    eventId: active.id,
+    category: active.category,
+    title: active.title,
+    choiceId: "free_text",
+    result: judgement.narrative,
+  };
+
+  const advanced = {
+    ...applied,
+    day: applied.day + 1,
+    currentEvent: null,
+    history: [...applied.history, historyEntry],
+    ui: {
+      ...applied.ui,
+      freeTextJudgement: null,
+    },
+  };
+  return buildDiaryReport(advanced, historyEntry);
 }

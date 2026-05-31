@@ -5,10 +5,10 @@ export type GamePhase =
   | "event"
   | "game_over";
 
-export type GameOverlay = "diary" | "supply" | "expedition" | "event" | "game_over" | null;
+export type GameOverlay = "diary" | "supply" | "expedition" | "event" | "game_over" | "bag" | null;
 
 export type CharacterLocation = "home" | "away" | "dead" | "mad";
-export type InteractionType = "NONE" | "YES_NO" | "ITEM_SELECT";
+export type InteractionType = "NONE" | "YES_NO" | "ITEM_SELECT" | "RESOURCE_PICK";
 export type EventCategory =
   | "HYGIENE"
   | "TRADE"
@@ -20,12 +20,12 @@ export type EventCategory =
 
 export type EndingKey =
   | "vacation"
-  | "auntie"
   | "cancelExam"
-  | "detention"
-  | "transfer";
+  | "petTakeover";
 
 export type LlmMode = "disabled" | "enabled";
+export type LoadoutStatus = "pending" | "ready" | "failed" | "disabled";
+export type LoadingReason = "new_game" | "day_transition" | "free_text";
 
 export type GlobalResources = {
   food: number;
@@ -55,9 +55,20 @@ export type PetState = {
   progress: number;
 };
 
+export type InventorySourceType = "initial" | "event" | "expedition";
+
+export type InventoryItem = {
+  id: string;
+  name: string;
+  owned: boolean;
+  kind: "fixed" | "random" | "medical";
+  sourceType: InventorySourceType;
+  sourceLabel: string;
+  acquiredDay: number | null;
+};
+
 export type InventoryState = {
-  fixedItems: string[];
-  randomItems: string[];
+  items: InventoryItem[];
 };
 
 export type ExpeditionState = {
@@ -99,8 +110,10 @@ export type EventChoice = {
   id: string;
   label: string;
   requiredItem?: string;
+  consumesResource?: keyof GlobalResources;
   result: string;
   disabledReason?: string;
+  isChainCorrect?: boolean;
   resourceDelta?: Partial<Record<keyof Pick<GlobalResources, "food" | "water">, number>>;
   characterEffects?: CharacterEffect[];
   inventoryAdd?: string[];
@@ -114,26 +127,81 @@ export type EventChoice = {
   };
 };
 
-export type EventTemplate = {
+export type NarrativeChain = {
+  active: boolean;
+  arcId: string;
+  dayStarted: number;
+  theme: string;
+  currentDay: number;
+  maxDays: number;
+  endingKey?: EndingKey;
+  triggeredByFreeText: boolean;
+  playerInput?: string;
+} | null;
+
+export type LlmGeneratedEvent = {
   id: string;
   category: EventCategory;
   interactionType: InteractionType;
-  weight: number;
   title: string;
   description: string;
   tags: string[];
+  choices: EventChoice[];
+  chain?: {
+    isPartOfChain: boolean;
+    arcId?: string;
+    arcTheme?: string;
+    totalEventsInArc?: number;
+  };
+};
+
+export type DayEventDebug = {
+  source: "llm" | "error" | "disabled" | "idle";
+  status: "success" | "failed" | "disabled" | "idle";
+  reason: string | null;
+  detail: string | null;
+  attempts: number;
+  lastRequestedDay: number | null;
+  eventTitle: string | null;
+  interactionType: InteractionType | null;
+};
+
+export type EventTemplate = {
+  id: string;
+  title: string;
+  description: string;
+  category: EventCategory;
+  interactionType: InteractionType;
+  tags: string[];
+  weight: number;
+  repeatable?: boolean;
+  cooldown?: number;
   minDay?: number;
   maxDay?: number;
-  cooldown?: number;
-  repeatable?: boolean;
+  minFood?: number;
+  minWater?: number;
   needsExpedition?: boolean;
   requireItem?: string;
   requireCharacterId?: string;
   requireSick?: boolean;
   beforePetAdoptionId?: string;
-  minFood?: number;
-  minWater?: number;
   choices: EventChoice[];
+};
+
+export type FreeTextJudgement = {
+  passed: boolean;
+  narrative: string;
+  resourcePreserved: { food: boolean; water: boolean; medkit: boolean };
+  sideEffects: {
+    resourceDelta?: { food?: number; water?: number };
+    characterEffects?: CharacterEffect[];
+  };
+  triggersChain: boolean;
+  chain?: {
+    arcId: string;
+    theme: string;
+    maxDays: number;
+  };
 };
 
 export type ActiveEvent = {
@@ -144,12 +212,16 @@ export type ActiveEvent = {
   interactionType: InteractionType;
   tags: string[];
   choices: EventChoice[];
+  chain?: LlmGeneratedEvent["chain"];
 };
 
 export type GameState = {
   day: number;
   phase: GamePhase;
   llmMode: LlmMode;
+  itemsGenerated: boolean;
+  loadoutStatus: LoadoutStatus;
+  loadoutError: string | null;
   resources: GlobalResources;
   characters: CharacterState[];
   inventory: InventoryState;
@@ -161,6 +233,9 @@ export type GameState = {
   history: EventHistory[];
   currentEvent: ActiveEvent | null;
   currentEnding: string | null;
+  narrativeChain: NarrativeChain;
+  dayContentLoading: boolean;
+  dayEventDebug: DayEventDebug;
   ui: {
     activeOverlay: GameOverlay;
     hasUnreadDiary: boolean;
@@ -170,8 +245,12 @@ export type GameState = {
     eventEnhanced: {
       title: string;
       description: string;
-      choices: Array<{ label: string; result: string }>;
+      choices: Array<{
+        label: string;
+        result: string;
+      }>;
     } | null;
+    freeTextJudgement: FreeTextJudgement | null;
   };
 };
 

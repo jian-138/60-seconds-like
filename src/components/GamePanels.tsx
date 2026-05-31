@@ -52,9 +52,11 @@ export function ResourceSidebar({ game }: { game: GameState }) {
       </SectionShell>
       <SectionShell eyebrow="库存" title="关键道具">
         <div className="flex flex-wrap gap-2">
-          {[...game.inventory.fixedItems, ...game.inventory.randomItems].map((item) => (
-            <span key={item} className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-sm text-cyan-50">
-              {item}
+          {game.inventory.items
+            .filter((item) => item.owned)
+            .map((item) => (
+            <span key={item.id} className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-sm text-cyan-50">
+              {item.name}
             </span>
           ))}
         </div>
