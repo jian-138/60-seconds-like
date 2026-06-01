@@ -6,6 +6,7 @@ import {
   buildDebugSnapshot,
   createInitialGame,
   createNarrativeChain,
+  formatResourceStock,
   pickEventForState,
   resolveEventChoice,
   resolveFreeTextJudgement,
@@ -205,7 +206,7 @@ function applyPreparedLoadout(game: GameState, prepared: PreparedLoadout) {
     report: {
       ...game.report,
       highlights: [
-        `初始库存：Food ${game.resources.food} 罐，Water ${game.resources.water} 瓶`,
+        `初始库存：${formatResourceStock("food", game.resources.food)}，${formatResourceStock("water", game.resources.water)}`,
         `固定道具：${game.inventory.items.filter((item) => item.kind !== "random" && item.owned).map((item) => item.name).join("、")}`,
         prepared.ok
           ? `随机道具示例：${prepared.items.slice(0, 3).join("、")}`

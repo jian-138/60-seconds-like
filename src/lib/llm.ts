@@ -598,6 +598,28 @@ function coerceEventPayload(raw: unknown): unknown {
       const normalizedIsChainCorrect = coerceBooleanValue(normalizedChoice.isChainCorrect ?? normalizedChoice.correct);
       const normalizedResourceDelta = coerceResourceDelta(normalizedChoice.resourceDelta ?? normalizedChoice.resourcesChange);
       const normalizedExpeditionDelta = coerceExpeditionDelta(normalizedChoice.expeditionDelta ?? normalizedChoice.expedition_delta);
+      const normalizedInventoryAdd = coerceStringArray(
+        normalizedChoice.inventoryAdd
+          ?? normalizedChoice.inventory_add
+          ?? normalizedChoice.addItems
+          ?? normalizedChoice.add_items
+          ?? normalizedChoice.gainItems
+          ?? normalizedChoice.gain_items,
+        4,
+      );
+      const normalizedInventoryRemove = coerceStringArray(
+        normalizedChoice.inventoryRemove
+          ?? normalizedChoice.inventory_remove
+          ?? normalizedChoice.removeItems
+          ?? normalizedChoice.remove_items
+          ?? normalizedChoice.consumeItems
+          ?? normalizedChoice.consume_items
+          ?? normalizedChoice.usedItems
+          ?? normalizedChoice.used_items
+          ?? normalizedChoice.lostItems
+          ?? normalizedChoice.lost_items,
+        4,
+      );
 
       if (normalizedId !== undefined) normalizedChoice.id = normalizedId;
       else delete normalizedChoice.id;
@@ -622,6 +644,12 @@ function coerceEventPayload(raw: unknown): unknown {
 
       if (normalizedExpeditionDelta) normalizedChoice.expeditionDelta = normalizedExpeditionDelta;
       else delete normalizedChoice.expeditionDelta;
+
+      if (normalizedInventoryAdd.length) normalizedChoice.inventoryAdd = normalizedInventoryAdd;
+      else delete normalizedChoice.inventoryAdd;
+
+      if (normalizedInventoryRemove.length) normalizedChoice.inventoryRemove = normalizedInventoryRemove;
+      else delete normalizedChoice.inventoryRemove;
 
       return normalizedChoice;
     });
@@ -944,6 +972,60 @@ function buildCompactHistorySnapshot(state: GameState) {
   }));
 }
 
+type DayEventQuota = {
+  mustUseResourcePick: boolean;
+  mustConsumeRandomItem: boolean;
+  randomInventory: string[];
+  recentInteractions: string[];
+};
+
+function buildDayEventQuota(
+  state: GameState,
+  randomInventory: string[],
+  chainContext?: GameState["narrativeChain"],
+): DayEventQuota {
+  if (chainContext?.active) {
+    return {
+      mustUseResourcePick: false,
+      mustConsumeRandomItem: false,
+      randomInventory,
+      recentInteractions: state.history.slice(-4).map((entry) => entry.interactionType ?? "UNKNOWN"),
+    };
+  }
+  const recentResourceWindow = state.history.slice(-2);
+  const recentRandomItemWindow = state.history.slice(-3);
+  return {
+    mustUseResourcePick:
+      state.history.length >= 2 && !recentResourceWindow.some((entry) => entry.interactionType === "RESOURCE_PICK"),
+    mustConsumeRandomItem:
+      randomInventory.length > 0
+      && state.history.length >= 2
+      && !recentRandomItemWindow.some((entry) => (entry.inventoryConsumed?.length ?? 0) > 0),
+    randomInventory,
+    recentInteractions: state.history.slice(-4).map((entry) => entry.interactionType ?? "UNKNOWN"),
+  };
+}
+
+function choiceConsumesQuotaRandomItem(choice: EventChoice, quota: DayEventQuota) {
+  if (!choice.requiredItem || !quota.randomInventory.includes(choice.requiredItem)) return false;
+  return Array.isArray(choice.inventoryRemove) && choice.inventoryRemove.includes(choice.requiredItem);
+}
+
+function validateDayEventQuota(event: LlmGeneratedEvent, quota: DayEventQuota) {
+  if (quota.mustUseResourcePick && event.interactionType !== "RESOURCE_PICK") {
+    return "配额要求本次必须生成 RESOURCE_PICK（3选1）事件。";
+  }
+
+  if (quota.mustConsumeRandomItem) {
+    const matched = event.choices.some((choice) => choiceConsumesQuotaRandomItem(choice, quota));
+    if (!matched) {
+      return `配额要求本次至少有一个 choice 消耗随机物资：${quota.randomInventory.join("、")}。`;
+    }
+  }
+
+  return null;
+}
+
 function summarizeCharacterState(character: GameState["characters"][number]) {
   return `${character.name}:hp${character.health}/h${character.hunger}/t${character.thirst}/s${character.sick}/m${character.mood}`;
 }
@@ -953,12 +1035,20 @@ function buildDayEventMessages(
   chainContext: GameState["narrativeChain"],
   compact = false,
 ): Array<{ role: "system" | "user"; content: string }> {
-  const ownedItems = state.inventory.items.filter((item) => item.owned).slice(0, 3).map((item) => item.name);
+  const ownedRandomItems = state.inventory.items
+    .filter((item) => item.owned && item.kind === "random")
+    .slice(0, 5)
+    .map((item) => item.name);
+  const ownedKeyItems = state.inventory.items
+    .filter((item) => item.owned && item.kind !== "random")
+    .slice(0, 2)
+    .map((item) => item.name);
   const visiblePets = state.pets.filter((pet) => pet.adopted || pet.progress > 0).slice(0, 1).map((pet) => pet.name);
   const recentHistory = state.history.length > 0 ? (compact ? buildCompactHistorySnapshot(state) : buildHistorySnapshot(state)) : undefined;
+  const quota = buildDayEventQuota(state, ownedRandomItems, chainContext);
   const systemContent = compact
-    ? "你是深海校园黑色幽默事件导演。只输出合法 JSON。总字数不超过 260。title<=10字，description<=36字，tags<=2，label<=6字，result<=18字。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。不要对白，不要解释。"
-    : "你是深海校园黑色幽默事件导演。只能输出 JSON。title<=10字，description<=36字，category 七选一，interactionType 四选一，tags<=2。label=玩家动作(动词开头，不写结果)，result=动作后果。优先基于当天资源、角色状态、最近一天余波和连锁主题生成事件。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。";
+    ? "你是深海校园黑色幽默事件导演。只输出合法 JSON。总字数不超过 260。title<=10字，description<=36字，tags<=2，label<=6字，result<=18字。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。遵守 quota：若 mustUseResourcePick=true，本次必须是 RESOURCE_PICK；若 mustConsumeRandomItem=true，本次至少一个 choice 必须填写 requiredItem，并在 inventoryRemove 中写入同名随机物资。RESOURCE_PICK 也可以同时要求 randomInventory 里的道具，但仍必须保留 consumesResource=food/water/medkit。不要对白，不要解释。"
+    : "你是深海校园黑色幽默事件导演。只能输出 JSON。title<=10字，description<=36字，category 七选一，interactionType 四选一，tags<=2。label=玩家动作(动词开头，不写结果)，result=动作后果。优先基于当天资源、角色状态、最近一天余波和连锁主题生成事件。遵守配额而不是全局偏向：若 state.quota.mustUseResourcePick=true，本次 interactionType 必须为 RESOURCE_PICK；若 state.quota.mustConsumeRandomItem=true，本次至少一个 choice 必须消耗 state.randomInventory 中的随机物资，写法为 requiredItem=物资名 且 inventoryRemove=[同名物资]。RESOURCE_PICK 也允许同时绑定随机物资，即某个 choice 既有 consumesResource(food/water/medkit) 又有 requiredItem/inventoryRemove。若未触发配额，不要刻意偏向 ITEM_SELECT 或 YES_NO。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。";
 
   const userPayload = compact
     ? {
@@ -967,9 +1057,11 @@ function buildDayEventMessages(
           day: state.day,
           resources: state.resources,
           characters: state.characters.map(summarizeCharacterState),
-          inventory: ownedItems,
+          randomInventory: ownedRandomItems,
+          keyInventory: ownedKeyItems,
           pets: visiblePets,
           recentHistory,
+          quota,
         },
         chain: chainContext?.active ? { theme: chainContext.theme, day: chainContext.currentDay, maxDays: chainContext.maxDays } : undefined,
       }
@@ -979,9 +1071,12 @@ function buildDayEventMessages(
           day: state.day,
           resources: state.resources,
           characters: state.characters.map(summarizeCharacterState),
-          inventory: ownedItems,
+          randomInventory: ownedRandomItems,
+          keyInventory: ownedKeyItems,
+          inventory: [...ownedRandomItems, ...ownedKeyItems],
           pets: visiblePets,
           recentHistory,
+          quota,
         },
         narrativeChain: chainContext?.active
           ? {
@@ -1252,8 +1347,8 @@ function validateChoiceSemantics(choice: z.infer<typeof generatedChoiceSchema>) 
 }
 
 function normalizeResourceLabel(resource: keyof GlobalResources) {
-  if (resource === "food") return "消耗 1 Food";
-  if (resource === "water") return "消耗 1 Water";
+  if (resource === "food") return "消耗1份口粮";
+  if (resource === "water") return "消耗1份饮水";
   return "消耗 1 医疗箱";
 }
 
@@ -1455,6 +1550,14 @@ async function attemptGenerateDayEvent(
 ): Promise<{ event: LlmGeneratedEvent; attempts: number; droppedChainContext: boolean }> {
   const dayEventTimeoutMs = state.day <= 1 ? 20_000 : 15_000;
   const compactModes = state.day >= 3 ? [true] : [false, true];
+  const quota = buildDayEventQuota(
+    state,
+    state.inventory.items
+      .filter((item) => item.owned && item.kind === "random")
+      .slice(0, 5)
+      .map((item) => item.name),
+    chainContext,
+  );
   let totalAttempts = 0;
   let lastError: unknown = null;
 
@@ -1479,8 +1582,13 @@ async function attemptGenerateDayEvent(
     }
 
     try {
+      const event = parseGeneratedDayEventPayload(request.payload, state.day);
+      const quotaFailure = validateDayEventQuota(event, quota);
+      if (quotaFailure) {
+        throw new LlmGenerationError("event_quota_not_met", "LLM 事件未满足当前配额要求", quotaFailure);
+      }
       return {
-        event: parseGeneratedDayEventPayload(request.payload, state.day),
+        event,
         attempts: totalAttempts,
         droppedChainContext: false,
       };

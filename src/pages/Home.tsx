@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { ArtImage } from "@/components/ArtImage";
-import { buildDebugSnapshot, getCharacterConditionText, getHomeCharacters, getMoodText } from "@/lib/gameEngine";
+import { buildDebugSnapshot, formatResourceStock, getCharacterConditionText, getHomeCharacters, getMoodText } from "@/lib/gameEngine";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/useGameStore";
 import type { LoadingReason } from "@/types/game";
@@ -209,8 +209,8 @@ export default function Home() {
                 <h2 className="mt-2 font-display text-3xl text-white">海平面上升一万米，但是学校没说放假</h2>
               </div>
               <div className="flex flex-wrap gap-2">
-                <HudPill icon={Soup} label="Food" value={`${game.resources.food} 罐`} />
-                <HudPill icon={Waves} label="Water" value={`${game.resources.water} 瓶`} />
+                <HudPill icon={Soup} label="Food" value={formatResourceStock("food", game.resources.food).replace(/^Food\s+/, "")} />
+                <HudPill icon={Waves} label="Water" value={formatResourceStock("water", game.resources.water).replace(/^Water\s+/, "")} />
                 <HudPill icon={HeartPulse} label="医疗箱" value={game.resources.medkit ? "可用" : "已用"} />
                 <HudPill icon={Compass} label="探索" value={game.expedition?.active ? `Day ${game.expedition.returnDay} 归来` : game.expeditionPrepared ? "已准备" : "未准备"} />
               </div>
@@ -522,8 +522,8 @@ export default function Home() {
                 {game.ui.activeOverlay === "supply" ? (
                   <div>
                     <div className="mb-5 flex flex-wrap gap-3 rounded-[24px] border border-white/10 bg-black/25 p-4 text-sm text-zinc-200">
-                      <span>Food：{game.resources.food} 罐</span>
-                      <span>Water：{game.resources.water} 瓶</span>
+                      <span>{formatResourceStock("food", game.resources.food)}</span>
+                      <span>{formatResourceStock("water", game.resources.water)}</span>
                       <span>医疗箱：{game.resources.medkit ? "可用" : "无"}</span>
                       <span>高考卷：{inventoryItems.includes("高考试卷") ? "已持有" : "无"}</span>
                     </div>
@@ -765,7 +765,6 @@ export default function Home() {
                           >
                             <p className="text-[11px] uppercase tracking-[0.35em] text-cyan-200/60">{index === 0 ? "是" : "否"}</p>
                             <p className="mt-2 text-base text-zinc-50">{choice.label}</p>
-                            <p className="mt-2 text-sm leading-7 text-zinc-300">{choice.result}</p>
                           </button>
                         ))}
                       </div>
@@ -787,7 +786,6 @@ export default function Home() {
                             )}
                           >
                             <p className="text-lg text-zinc-50">{choice.label}</p>
-                            <p className="mt-2 text-sm text-zinc-300">{choice.result}</p>
                             {choice.disabledReason ? <p className="mt-2 text-xs text-rose-200/80">{choice.disabledReason}</p> : null}
                           </button>
                         ))}
@@ -823,7 +821,6 @@ export default function Home() {
                                 )}
                               >
                                 <p className="text-base text-zinc-50">{choice.label}</p>
-                                <p className="mt-2 text-sm text-zinc-300">{choice.result}</p>
                                 {choice.disabledReason ? <p className="mt-2 text-xs text-rose-200/80">{choice.disabledReason}</p> : null}
                               </button>
                             ))}

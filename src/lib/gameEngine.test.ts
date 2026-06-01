@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { applySupplySelection, applyFreeTextJudgement, createInitialGame, pickEventForState, resolveEventChoice } from "@/lib/gameEngine";
+import {
+  applySupplySelection,
+  applyFreeTextJudgement,
+  createInitialGame,
+  pickEventForState,
+  resolveEventChoice,
+  resolveFreeTextJudgement,
+} from "@/lib/gameEngine";
 import { generateDayEvent, judgeFreeText } from "@/lib/llm";
 import type { ActiveEvent, FreeTextJudgement, GameState, SupplySelection } from "@/types/game";
 
@@ -77,6 +84,38 @@ describe("gameEngine", () => {
     expect(updated.phase).toBe("diary");
     expect(updated.pets[0].adopted).toBe(true);
     expect(updated.history).toHaveLength(1);
+    expect(updated.report.summary).toBe("宠物加入了队伍。");
+  });
+
+  it("shows free text resolution on the next diary first page", () => {
+    const state = createInitialGame("disabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.phase = "event";
+    state.currentEvent = {
+      id: "free-text-test",
+      title: "漏水抢修",
+      description: "教室后排开始往里渗海水。",
+      category: "DANGER",
+      interactionType: "RESOURCE_PICK",
+      tags: [],
+      choices: [
+        { id: "resource-food", label: "先吃点东西", result: "胃里先稳住。", consumesResource: "food" },
+        { id: "resource-water", label: "先喝点水", result: "嗓子先润住。", consumesResource: "water" },
+        { id: "resource-medkit", label: "先翻医疗箱", result: "先止住最危险的部分。", consumesResource: "medkit" },
+      ],
+    };
+    state.ui.freeTextJudgement = {
+      passed: true,
+      narrative: "你们用拖把和胶带暂时压住了裂缝，广播居然认可了这个办法。",
+      resourcePreserved: { food: true, water: true, medkit: true },
+      sideEffects: {},
+      triggersChain: false,
+    };
+
+    const updated = resolveFreeTextJudgement(state, "我用拖把和胶带堵住裂缝");
+
+    expect(updated.day).toBe(2);
+    expect(updated.phase).toBe("diary");
+    expect(updated.report.summary).toBe("你们用拖把和胶带暂时压住了裂缝，广播居然认可了这个办法。");
   });
 
   it("throws when event phase is entered without pending event", () => {
@@ -493,6 +532,189 @@ describe("gameEngine", () => {
     expect(result.event.choices).toHaveLength(4);
   });
 
+  it("enforces quota by requiring a resource pick that can also consume a random item", async () => {
+    const originalFetch = globalThis.fetch;
+    const responses = [
+      {
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  title: "临时封门",
+                  description: "走廊压力突然升高。",
+                  category: "DANGER",
+                  interactionType: "YES_NO",
+                  choices: [
+                    { id: "hold", label: "硬顶住房门", result: "门板发出危险声响。" },
+                    { id: "run", label: "先退后几步", result: "水珠已经顺着门缝渗进来了。" },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      },
+      {
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  title: "裂缝抢修",
+                  description: "广播要求你立刻从三种方案里选一种。",
+                  category: "DANGER",
+                  interactionType: "RESOURCE_PICK",
+                  choices: [
+                    {
+                      id: "food",
+                      label: "拿口粮顶住裂口",
+                      result: "你们先把裂口压住了。",
+                      consumesResource: "food",
+                      requiredItem: "测试拖鞋",
+                      inventoryRemove: ["测试拖鞋"],
+                    },
+                    {
+                      id: "water",
+                      label: "泼水降温稳压",
+                      result: "门框暂时没再继续变形。",
+                      consumesResource: "water",
+                    },
+                    {
+                      id: "medkit",
+                      label: "拆急救包缠住接口",
+                      result: "最危险的漏点先被按住了。",
+                      consumesResource: "medkit",
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      },
+    ];
+    let callCount = 0;
+    globalThis.fetch = async () => {
+      const response = responses[callCount];
+      callCount += 1;
+      return response as Response;
+    };
+
+    const env = import.meta.env as Record<string, unknown>;
+    env.VITE_DEEPSEEK_API_KEY = "test-key";
+
+    const state = createInitialGame("enabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.day = 2;
+    state.history = [
+      {
+        day: 2,
+        eventId: "event-1",
+        category: "DANGER",
+        interactionType: "YES_NO",
+        title: "昨日电台",
+        choiceId: "a",
+        result: "广播短暂恢复。",
+      },
+      {
+        day: 3,
+        eventId: "event-2",
+        category: "CHARACTER",
+        interactionType: "ITEM_SELECT",
+        title: "前日走廊",
+        choiceId: "b",
+        result: "你们临时封住了半边门。",
+      },
+    ];
+    state.inventory.items.forEach((item) => {
+      if (item.kind === "random") item.owned = true;
+    });
+
+    const result = await generateDayEvent(state);
+    globalThis.fetch = originalFetch;
+
+    expect(callCount).toBe(2);
+    expect(result.event.interactionType).toBe("RESOURCE_PICK");
+    expect(result.event.choices.some((choice) => choice.requiredItem === "测试拖鞋")).toBe(true);
+    expect(result.event.choices.some((choice) => choice.inventoryRemove?.includes("测试拖鞋"))).toBe(true);
+  });
+
+  it("does not let quota block chained events from advancing to the next day", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      ({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  title: "广播追索",
+                  description: "广播顺着昨天的暗号继续逼问你们。",
+                  category: "CHARACTER",
+                  interactionType: "YES_NO",
+                  chain: {
+                    isPartOfChain: true,
+                    arcId: "chain-broadcast",
+                    arcTheme: "广播误报",
+                    totalEventsInArc: 3,
+                  },
+                  choices: [
+                    { id: "reply", label: "继续回应", result: "广播那头短暂沉默了下来。", isChainCorrect: true },
+                    { id: "hide", label: "继续装死", result: "门外的脚步又近了一层。", isChainCorrect: false },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      }) as Response;
+
+    const env = import.meta.env as Record<string, unknown>;
+    env.VITE_DEEPSEEK_API_KEY = "test-key";
+
+    const state = createInitialGame("enabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.day = 4;
+    state.history = [
+      {
+        day: 2,
+        eventId: "event-1",
+        category: "DANGER",
+        interactionType: "YES_NO",
+        title: "前日回声",
+        choiceId: "a",
+        result: "你们稳住了局面。",
+      },
+      {
+        day: 3,
+        eventId: "event-2",
+        category: "TRADE",
+        interactionType: "ITEM_SELECT",
+        title: "昨日交易",
+        choiceId: "b",
+        result: "你们换来一件没什么用的物资。",
+      },
+    ];
+    state.narrativeChain = {
+      active: true,
+      arcId: "chain-broadcast",
+      dayStarted: 2,
+      theme: "广播误报",
+      currentDay: 2,
+      maxDays: 3,
+      triggeredByFreeText: false,
+    };
+
+    const result = await generateDayEvent(state);
+    globalThis.fetch = originalFetch;
+
+    expect(result.event.interactionType).toBe("YES_NO");
+    expect(result.event.chain?.isPartOfChain).toBe(true);
+    expect(result.debug.reason).toBe(null);
+  });
+
   it("deduplicates resource pick resources when text inference points to the same resource", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
@@ -568,8 +790,8 @@ describe("gameEngine", () => {
 
     expect(result.event.interactionType).toBe("RESOURCE_PICK");
     expect(result.event.choices.map((choice) => choice.label)).toEqual([
-      "消耗 1 Food",
-      "消耗 1 Water",
+      "消耗1份口粮",
+      "消耗1份饮水",
       "消耗 1 医疗箱",
     ]);
     expect(result.event.choices.every((choice) => Boolean(choice.result) && choice.result !== choice.label)).toBe(true);
@@ -745,6 +967,117 @@ describe("gameEngine", () => {
     expect(result.event.choices.map((choice) => choice.id)).toEqual(["101", "202"]);
     expect(result.event.choices[0]?.resourceDelta).toEqual({ food: -1 });
     expect(result.event.choices[1]?.expeditionDelta).toEqual({ returnDayDelta: 1 });
+  });
+
+  it("keeps required item consumption fields for random item events", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      ({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  title: "门缝漏压",
+                  description: "教室门缝正在往里冒细小气泡。",
+                  category: "DANGER",
+                  interactionType: "ITEM_SELECT",
+                  choices: [
+                    {
+                      id: "mop",
+                      label: "拿拖把顶住",
+                      result: "你们用拖把把门先别住了。",
+                      required_item: "测试拖鞋",
+                      inventory_remove: ["测试拖鞋"],
+                    },
+                    {
+                      id: "bell",
+                      label: "摇门铃求援",
+                      result: "广播那头传来一阵不耐烦的杂音。",
+                      requiredItem: "测试门铃",
+                      consume_items: ["测试门铃"],
+                    },
+                    {
+                      id: "wait",
+                      label: "先观察",
+                      result: "你们多看出了两道裂缝。",
+                    },
+                    {
+                      id: "rush",
+                      label: "直接冲过去",
+                      result: "你们差点被水流掀翻。",
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      }) as Response;
+
+    const env = import.meta.env as Record<string, unknown>;
+    env.VITE_DEEPSEEK_API_KEY = "test-key";
+
+    const state = createInitialGame("enabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.day = 2;
+    const result = await generateDayEvent(state);
+    globalThis.fetch = originalFetch;
+
+    expect(result.event.interactionType).toBe("ITEM_SELECT");
+    expect(result.event.choices[0]?.requiredItem).toBe("测试拖鞋");
+    expect(result.event.choices[0]?.inventoryRemove).toEqual(["测试拖鞋"]);
+    expect(result.event.choices[1]?.requiredItem).toBe("测试门铃");
+    expect(result.event.choices[1]?.inventoryRemove).toEqual(["测试门铃"]);
+  });
+
+  it("removes consumed random items after resolving an item event choice", () => {
+    const state = createInitialGame("disabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.phase = "event";
+    const randomItem = state.inventory.items.find((item) => item.name === "测试拖鞋");
+    if (randomItem) {
+      randomItem.owned = true;
+      randomItem.kind = "random";
+    }
+    state.currentEvent = {
+      id: "item-consume-test",
+      title: "裂缝临修",
+      description: "门缝开始渗水。",
+      category: "DANGER",
+      interactionType: "ITEM_SELECT",
+      tags: [],
+      choices: [
+        {
+          id: "use-slipper",
+          label: "塞进拖鞋",
+          requiredItem: "测试拖鞋",
+          inventoryRemove: ["测试拖鞋"],
+          result: "拖鞋卡进了裂缝里，今天算是先糊弄过去了。",
+        },
+        {
+          id: "watch",
+          label: "继续观察",
+          result: "你们只听见越来越近的咕嘟声。",
+        },
+        {
+          id: "push",
+          label: "拿桌子顶住",
+          result: "桌腿开始发出危险的摩擦声。",
+        },
+        {
+          id: "pray",
+          label: "对着广播祈祷",
+          result: "广播只回了你一串电流声。",
+        },
+      ],
+    };
+
+    const updated = resolveEventChoice(state as GameState, "use-slipper");
+    const consumed = updated.inventory.items.find((item) => item.name === "测试拖鞋");
+
+    expect(updated.day).toBe(2);
+    expect(updated.report.summary).toBe("拖鞋卡进了裂缝里，今天算是先糊弄过去了。");
+    expect(consumed?.owned).toBe(false);
   });
 
   it("fills missing choice labels from result text", async () => {

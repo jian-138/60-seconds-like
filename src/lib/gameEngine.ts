@@ -12,6 +12,7 @@ import type {
   ExpeditionState,
   FreeTextJudgement,
   GameState,
+  GlobalResources,
   InventoryItem,
   LlmGeneratedEvent,
   SupplySelection,
@@ -22,6 +23,7 @@ const PET_THRESHOLD = 100;
 const MAX_MOOD = 3;
 const ENDING_THRESHOLD = 10;
 const MAX_RESOURCE = 10;
+const RESOURCE_PORTIONS_PER_PACK = 3;
 
 function clampStat(value: number) {
   return Math.max(0, Math.min(MAX_STAT, value));
@@ -37,6 +39,13 @@ function clampResource(value: number) {
 
 function clampEnding(value: number) {
   return Math.max(0, Math.min(ENDING_THRESHOLD, value));
+}
+
+export function formatResourceStock(resource: keyof Pick<GlobalResources, "food" | "water">, amount: number) {
+  const packLabel = resource === "food" ? "罐" : "瓶";
+  const displayLabel = resource === "food" ? "Food" : "Water";
+  const packCount = Math.ceil(amount / RESOURCE_PORTIONS_PER_PACK);
+  return `${displayLabel} ${amount} 份${packCount > 0 ? `（约 ${packCount} ${packLabel}）` : ""}`;
 }
 
 function sample<T>(items: T[]) {
@@ -149,7 +158,7 @@ function buildInitialReport(state: Omit<GameState, "report" | "currentEvent" | "
     title: "Day 1：海景第一高中仍在营业",
     summary: "广播还能响，窗外只有海。你们决定先在教学楼里撑过第一轮混乱。",
     highlights: [
-      `初始库存：Food ${state.resources.food} 罐，Water ${state.resources.water} 瓶`,
+      `初始库存：${formatResourceStock("food", state.resources.food)}，${formatResourceStock("water", state.resources.water)}`,
       `固定道具：${state.inventory.items.filter((item) => item.kind !== "random" && item.owned).map((item) => item.name).join("、")}`,
       `随机道具示例：${items || "今天的物资还在海雾里慢慢浮现"}`,
     ],
@@ -377,12 +386,13 @@ function resolveExpedition(state: GameState, highlights: string[]) {
   const waterGain = Math.random() > 0.45 ? 1 : 0;
   next.resources.food += foodGain;
   next.resources.water += waterGain;
-  highlights.push(`${explorer.name} 带回了 Food ${foodGain} 罐，Water ${waterGain} 瓶。`);
+  highlights.push(`${explorer.name} 带回了 ${formatResourceStock("food", foodGain)}，${formatResourceStock("water", waterGain)}。`);
   return next;
 }
 
 export function buildDiaryReport(state: GameState, previousHistory?: EventHistory): GameState {
   const highlights: string[] = [];
+  const summary = previousHistory?.result ?? "窗外还是永恒黑海，广播还是按时响起。至少今天你们还在名单上。";
   const next = {
     ...state,
     characters: cloneCharacters(state.characters).map((character) => {
@@ -398,7 +408,6 @@ export function buildDiaryReport(state: GameState, previousHistory?: EventHistor
 
   if (previousHistory) {
     highlights.push(`昨日事件：${previousHistory.title}`);
-    highlights.push(`结果：${previousHistory.result}`);
   }
 
   next.characters.forEach((character) => {
@@ -441,7 +450,7 @@ export function buildDiaryReport(state: GameState, previousHistory?: EventHistor
     report: {
       day: afterExpedition.day,
       title: `Day ${afterExpedition.day}：又撑过了一轮`,
-      summary: "窗外还是永恒黑海，广播还是按时响起。至少今天你们还在名单上。",
+      summary,
       highlights,
     },
     ui: {
@@ -630,9 +639,11 @@ export function resolveEventChoice(state: GameState, choiceId: string): GameStat
     day: state.day,
     eventId: active.id,
     category: active.category,
+    interactionType: active.interactionType,
     title: active.title,
     choiceId: choice.id,
     result: historyResult,
+    inventoryConsumed: choice.inventoryRemove?.slice(0, 4),
   };
 
   applied.narrativeChain = nextChain;
@@ -682,6 +693,7 @@ export function resolveFreeTextJudgement(state: GameState, playerInput: string):
     day: state.day,
     eventId: active.id,
     category: active.category,
+    interactionType: active.interactionType,
     title: active.title,
     choiceId: "free_text",
     result: judgement.narrative,

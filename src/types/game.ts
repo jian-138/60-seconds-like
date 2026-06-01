@@ -91,9 +91,11 @@ export type EventHistory = {
   day: number;
   eventId: string;
   category: EventCategory;
+  interactionType?: InteractionType;
   title: string;
   choiceId: string;
   result: string;
+  inventoryConsumed?: string[];
 };
 
 export type CharacterEffect = {
