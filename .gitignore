@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Godot generated/cache files
+godot/.godot/
+godot/.mono/
+godot/**/bin/
+godot/**/obj/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -24,3 +30,5 @@ dist-ssr
 *.sw?
 .trae/
 Gemini_Generated_Image*.png
+everything-game-dev-code/
+godogen/

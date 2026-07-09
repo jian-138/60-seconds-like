@@ -1,0 +1,858 @@
+[gd_scene load_steps=9 format=3 uid="uid://main_game"]
+
+[ext_resource type="Script" path="res://scripts/scenes/MainGame.cs" id="1_mg"]
+[ext_resource type="Texture2D" path="res://assets/art/backgrounds/background.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/art/endings/ending.png" id="3_ending"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+bg_color = Color(0.012, 0.021, 0.03, 0.78)
+border_width_bottom = 1
+border_color = Color(0.42, 0.76, 0.9, 0.28)
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.014, 0.024, 0.034, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.43, 0.76, 0.88, 0.26)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 18.0
+content_margin_top = 16.0
+content_margin_right = 18.0
+content_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_overlay"]
+bg_color = Color(0.018, 0.029, 0.039, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.58, 0.86, 0.96, 0.3)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
+bg_color = Color(0.012, 0.022, 0.032, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.68, 0.34, 0.28)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 16.0
+content_margin_top = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_textbox"]
+bg_color = Color(0.01, 0.017, 0.024, 0.72)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+
+[node name="MainGame" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_mg")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DeepTint" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0.008, 0.018, 0.24)
+
+[node name="HudBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_right = 1.0
+offset_bottom = 108.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="HudVBox" type="VBoxContainer" parent="HudBar"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="HudBar/HudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="TitleVBox" type="VBoxContainer" parent="HudBar/HudVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="SceneLabel" type="Label" parent="HudBar/HudVBox/TopRow/TitleVBox"]
+layout_mode = 2
+text = "深海教学楼 · 海景第一高中"
+theme_override_colors/font_color = Color(0.64, 0.86, 0.92, 0.76)
+theme_override_font_sizes/font_size = 13
+
+[node name="DayLabel" type="Label" parent="HudBar/HudVBox/TopRow/TitleVBox"]
+layout_mode = 2
+text = "第 1 天"
+theme_override_font_sizes/font_size = 32
+
+[node name="Resources" type="HBoxContainer" parent="HudBar/HudVBox/TopRow"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="FoodLabel" type="Label" parent="HudBar/HudVBox/TopRow/Resources"]
+layout_mode = 2
+text = "食物 0"
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.96, 0.82, 0.55, 1)
+
+[node name="WaterLabel" type="Label" parent="HudBar/HudVBox/TopRow/Resources"]
+layout_mode = 2
+text = "饮水 0"
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.55, 0.82, 1, 1)
+
+[node name="MedkitLabel" type="Label" parent="HudBar/HudVBox/TopRow/Resources"]
+layout_mode = 2
+text = "医疗箱：无"
+theme_override_font_sizes/font_size = 15
+
+[node name="ExpeditionLabel" type="Label" parent="HudBar/HudVBox/TopRow/Resources"]
+layout_mode = 2
+text = "未准备"
+theme_override_font_sizes/font_size = 15
+
+[node name="BottomRow" type="HBoxContainer" parent="HudBar/HudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PhaseBar" type="HBoxContainer" parent="HudBar/HudVBox/BottomRow"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PhaseDiary" type="Label" parent="HudBar/HudVBox/BottomRow/PhaseBar"]
+layout_mode = 2
+text = "日记"
+
+[node name="PhaseSupply" type="Label" parent="HudBar/HudVBox/BottomRow/PhaseBar"]
+layout_mode = 2
+text = "分配"
+
+[node name="PhaseExpedition" type="Label" parent="HudBar/HudVBox/BottomRow/PhaseBar"]
+layout_mode = 2
+text = "探索"
+
+[node name="PhaseEvent" type="Label" parent="HudBar/HudVBox/BottomRow/PhaseBar"]
+layout_mode = 2
+text = "事件"
+
+[node name="LoadoutLabel" type="Label" parent="HudBar/HudVBox/BottomRow"]
+layout_mode = 2
+text = "物资等待"
+theme_override_colors/font_color = Color(0.76, 0.84, 0.86, 0.92)
+
+[node name="EventDebugLabel" type="Label" parent="HudBar/HudVBox/BottomRow"]
+layout_mode = 2
+text = "事件：等待 LLM"
+theme_override_colors/font_color = Color(0.76, 0.84, 0.86, 0.92)
+
+[node name="BottomSpacer" type="Control" parent="HudBar/HudVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DebugBtn" type="Button" parent="HudBar/HudVBox/BottomRow"]
+layout_mode = 2
+text = "调试"
+
+[node name="CoverBtn" type="Button" parent="HudBar/HudVBox/BottomRow"]
+layout_mode = 2
+text = "封面"
+
+[node name="DetailPanel" type="PanelContainer" parent="."]
+layout_mode = 0
+visible = false
+offset_left = 848.0
+offset_top = 126.0
+offset_right = 1248.0
+offset_bottom = 444.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_detail")
+
+[node name="DetailVBox" type="VBoxContainer" parent="DetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NameLabel" type="Label" parent="DetailPanel/DetailVBox"]
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 2
+
+[node name="StatsLabel" type="RichTextLabel" parent="DetailPanel/DetailVBox"]
+layout_mode = 2
+bbcode_enabled = true
+custom_minimum_size = Vector2(0, 206)
+scroll_active = false
+theme_override_styles/normal = SubResource("StyleBoxFlat_textbox")
+
+[node name="CloseBtn" type="Button" parent="DetailPanel/DetailVBox"]
+layout_mode = 2
+text = "关闭"
+
+[node name="DebugPanel" type="PanelContainer" parent="."]
+layout_mode = 0
+visible = false
+offset_left = 24.0
+offset_top = 126.0
+offset_right = 426.0
+offset_bottom = 466.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_detail")
+
+[node name="DebugVBox" type="VBoxContainer" parent="DebugPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DebugLabel" type="Label" parent="DebugPanel/DebugVBox"]
+layout_mode = 2
+text = "Debug Snapshot"
+
+[node name="DebugText" type="RichTextLabel" parent="DebugPanel/DebugVBox"]
+layout_mode = 2
+bbcode_enabled = true
+custom_minimum_size = Vector2(360, 282)
+scroll_following = true
+theme_override_styles/normal = SubResource("StyleBoxFlat_textbox")
+
+[node name="CharacterRow" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -246.0
+offset_right = -24.0
+offset_bottom = -90.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 12
+
+[node name="Card1" type="Button" parent="CharacterRow"]
+custom_minimum_size = Vector2(0, 146)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_contents = true
+
+[node name="Portrait" type="TextureRect" parent="CharacterRow/Card1"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -126.0
+offset_top = -68.0
+offset_right = -6.0
+offset_bottom = 68.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="CharacterRow/Card1"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 170.0
+offset_bottom = 36.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="Title" type="Label" parent="CharacterRow/Card1"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 42.0
+offset_right = 170.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.66, 0.84, 0.88, 0.92)
+
+[node name="Condition" type="Label" parent="CharacterRow/Card1"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 74.0
+offset_right = 170.0
+offset_bottom = 98.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.58, 1)
+
+[node name="State" type="Label" parent="CharacterRow/Card1"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 110.0
+offset_right = 170.0
+offset_bottom = 134.0
+mouse_filter = 2
+
+[node name="Card2" type="Button" parent="CharacterRow"]
+custom_minimum_size = Vector2(0, 146)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_contents = true
+
+[node name="Portrait" type="TextureRect" parent="CharacterRow/Card2"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -126.0
+offset_top = -68.0
+offset_right = -6.0
+offset_bottom = 68.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="CharacterRow/Card2"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 170.0
+offset_bottom = 36.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="Title" type="Label" parent="CharacterRow/Card2"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 42.0
+offset_right = 170.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.66, 0.84, 0.88, 0.92)
+
+[node name="Condition" type="Label" parent="CharacterRow/Card2"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 74.0
+offset_right = 170.0
+offset_bottom = 98.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.58, 1)
+
+[node name="State" type="Label" parent="CharacterRow/Card2"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 110.0
+offset_right = 170.0
+offset_bottom = 134.0
+mouse_filter = 2
+
+[node name="Card3" type="Button" parent="CharacterRow"]
+custom_minimum_size = Vector2(0, 146)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_contents = true
+
+[node name="Portrait" type="TextureRect" parent="CharacterRow/Card3"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -126.0
+offset_top = -68.0
+offset_right = -6.0
+offset_bottom = 68.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="CharacterRow/Card3"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 170.0
+offset_bottom = 36.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="Title" type="Label" parent="CharacterRow/Card3"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 42.0
+offset_right = 170.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.66, 0.84, 0.88, 0.92)
+
+[node name="Condition" type="Label" parent="CharacterRow/Card3"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 74.0
+offset_right = 170.0
+offset_bottom = 98.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.58, 1)
+
+[node name="State" type="Label" parent="CharacterRow/Card3"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 110.0
+offset_right = 170.0
+offset_bottom = 134.0
+mouse_filter = 2
+
+[node name="Card4" type="Button" parent="CharacterRow"]
+custom_minimum_size = Vector2(0, 146)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_contents = true
+
+[node name="Portrait" type="TextureRect" parent="CharacterRow/Card4"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -126.0
+offset_top = -68.0
+offset_right = -6.0
+offset_bottom = 68.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="CharacterRow/Card4"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 170.0
+offset_bottom = 36.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="Title" type="Label" parent="CharacterRow/Card4"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 42.0
+offset_right = 170.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.66, 0.84, 0.88, 0.92)
+
+[node name="Condition" type="Label" parent="CharacterRow/Card4"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 74.0
+offset_right = 170.0
+offset_bottom = 98.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.84, 0.58, 1)
+
+[node name="State" type="Label" parent="CharacterRow/Card4"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 110.0
+offset_right = 170.0
+offset_bottom = 134.0
+mouse_filter = 2
+
+[node name="Footer" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 640.0
+offset_right = 690.0
+offset_bottom = 690.0
+theme_override_constants/separation = 12
+
+[node name="BagBtn" type="Button" parent="Footer"]
+layout_mode = 2
+text = "书包"
+custom_minimum_size = Vector2(106, 42)
+
+[node name="PetRow" type="HBoxContainer" parent="Footer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Pet1" type="Label" parent="Footer/PetRow"]
+layout_mode = 2
+text = ""
+theme_override_colors/font_color = Color(0.78, 0.92, 0.88, 1)
+
+[node name="Pet2" type="Label" parent="Footer/PetRow"]
+layout_mode = 2
+text = ""
+theme_override_colors/font_color = Color(0.78, 0.92, 0.88, 1)
+
+[node name="DiaryCornerBtn" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1126.0
+offset_top = 640.0
+offset_right = 1256.0
+offset_bottom = 690.0
+text = "日记"
+
+[node name="OverlayMask" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0.004, 0.01, 0.66)
+visible = false
+
+[node name="DiaryOverlay" type="PanelContainer" parent="OverlayMask"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -390.0
+offset_top = -274.0
+offset_right = 390.0
+offset_bottom = 274.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="DiaryVBox" type="VBoxContainer" parent="OverlayMask/DiaryOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OverlayLabel" type="Label" parent="OverlayMask/DiaryOverlay/DiaryVBox"]
+layout_mode = 2
+text = "DAY REPORT"
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.57, 0.84, 0.92, 0.76)
+
+[node name="DiaryTitle" type="Label" parent="OverlayMask/DiaryOverlay/DiaryVBox"]
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 24
+autowrap_mode = 2
+
+[node name="DiarySummary" type="Label" parent="OverlayMask/DiaryOverlay/DiaryVBox"]
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+text = ""
+autowrap_mode = 2
+
+[node name="HighlightsBox" type="VBoxContainer" parent="OverlayMask/DiaryOverlay/DiaryVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnRow" type="HBoxContainer" parent="OverlayMask/DiaryOverlay/DiaryVBox"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 12
+
+[node name="DiaryCloseBtn" type="Button" parent="OverlayMask/DiaryOverlay/DiaryVBox/BtnRow"]
+layout_mode = 2
+text = "关闭"
+custom_minimum_size = Vector2(96, 40)
+
+[node name="ContinueBtn" type="Button" parent="OverlayMask/DiaryOverlay/DiaryVBox/BtnRow"]
+layout_mode = 2
+text = "进入物资分配"
+custom_minimum_size = Vector2(150, 40)
+
+[node name="BagOverlay" type="PanelContainer" parent="OverlayMask"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -340.0
+offset_top = -248.0
+offset_right = 340.0
+offset_bottom = 248.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="BagVBox" type="VBoxContainer" parent="OverlayMask/BagOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BagTitle" type="Label" parent="OverlayMask/BagOverlay/BagVBox"]
+layout_mode = 2
+text = "书包"
+theme_override_font_sizes/font_size = 24
+
+[node name="OwnedLabel" type="Label" parent="OverlayMask/BagOverlay/BagVBox"]
+layout_mode = 2
+text = "已拥有"
+theme_override_colors/font_color = Color(0.48, 0.92, 0.68, 1)
+
+[node name="OwnedBox" type="VBoxContainer" parent="OverlayMask/BagOverlay/BagVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MissingLabel" type="Label" parent="OverlayMask/BagOverlay/BagVBox"]
+layout_mode = 2
+text = "未获得"
+theme_override_colors/font_color = Color(0.56, 0.62, 0.64, 1)
+
+[node name="MissingBox" type="VBoxContainer" parent="OverlayMask/BagOverlay/BagVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BagCloseBtn" type="Button" parent="OverlayMask/BagOverlay/BagVBox"]
+layout_mode = 2
+text = "关闭书包"
+custom_minimum_size = Vector2(0, 40)
+
+[node name="SupplyOverlay" type="PanelContainer" parent="OverlayMask"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -306.0
+offset_right = 400.0
+offset_bottom = 306.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="SupplyVBox" type="VBoxContainer" parent="OverlayMask/SupplyOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SupplyTitle" type="Label" parent="OverlayMask/SupplyOverlay/SupplyVBox"]
+layout_mode = 2
+text = "物资分配"
+theme_override_font_sizes/font_size = 24
+
+[node name="SupplyBox" type="VBoxContainer" parent="OverlayMask/SupplyOverlay/SupplyVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SupplyConfirmBtn" type="Button" parent="OverlayMask/SupplyOverlay/SupplyVBox"]
+layout_mode = 2
+text = "确认分配"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="ExpeditionOverlay" type="PanelContainer" parent="OverlayMask"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -258.0
+offset_right = 380.0
+offset_bottom = 258.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="ExpeditionVBox" type="VBoxContainer" parent="OverlayMask/ExpeditionOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ExpeditionTitle" type="Label" parent="OverlayMask/ExpeditionOverlay/ExpeditionVBox"]
+layout_mode = 2
+text = "外出探索"
+theme_override_font_sizes/font_size = 24
+
+[node name="ExpeditionInfo" type="Label" parent="OverlayMask/ExpeditionOverlay/ExpeditionVBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+text = ""
+autowrap_mode = 2
+
+[node name="EventOverlay" type="PanelContainer" parent="OverlayMask"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -420.0
+offset_top = -302.0
+offset_right = 420.0
+offset_bottom = 302.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="EventVBox" type="VBoxContainer" parent="OverlayMask/EventOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="EventCategory" type="Label" parent="OverlayMask/EventOverlay/EventVBox"]
+layout_mode = 2
+text = ""
+theme_override_colors/font_color = Color(0.6, 0.86, 0.94, 0.76)
+
+[node name="EventTitle" type="Label" parent="OverlayMask/EventOverlay/EventVBox"]
+layout_mode = 2
+text = ""
+theme_override_font_sizes/font_size = 26
+autowrap_mode = 2
+
+[node name="EventDesc" type="Label" parent="OverlayMask/EventOverlay/EventVBox"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+text = ""
+autowrap_mode = 2
+
+[node name="ChoicesBox" type="VBoxContainer" parent="OverlayMask/EventOverlay/EventVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GameOverOverlay" type="Control" parent="OverlayMask"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EndingBackground" type="TextureRect" parent="OverlayMask/GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_ending")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="EndingDim" type="ColorRect" parent="OverlayMask/GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0.004, 0.01, 0.62)
+
+[node name="EndingMatte" type="ColorRect" parent="OverlayMask/GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -238.0
+offset_right = 360.0
+offset_bottom = 238.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.01, 0.018, 0.026, 0.84)
+
+[node name="GameOverVBox" type="VBoxContainer" parent="OverlayMask/GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -212.0
+offset_right = 320.0
+offset_bottom = 212.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="EndingTitle" type="Label" parent="OverlayMask/GameOverOverlay/GameOverVBox"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 32
+autowrap_mode = 2
+
+[node name="EndingSummary" type="Label" parent="OverlayMask/GameOverOverlay/GameOverVBox"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="EndingStats" type="Label" parent="OverlayMask/GameOverOverlay/GameOverVBox"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.74, 0.86, 0.9, 0.9)
+
+[node name="EndingBtnRow" type="HBoxContainer" parent="OverlayMask/GameOverOverlay/GameOverVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="RestartBtn" type="Button" parent="OverlayMask/GameOverOverlay/GameOverVBox/EndingBtnRow"]
+layout_mode = 2
+text = "再来一局"
+custom_minimum_size = Vector2(128, 42)
+
+[node name="CoverBtn" type="Button" parent="OverlayMask/GameOverOverlay/GameOverVBox/EndingBtnRow"]
+layout_mode = 2
+text = "返回封面"
+custom_minimum_size = Vector2(128, 42)

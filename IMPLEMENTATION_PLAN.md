@@ -1,5 +1,7 @@
 # 实施计划 — 海平面上升一万米，但是学校没说放假
 
+> 历史说明：本文记录一次 React demo / Web LLM 修复计划。当前产品权威口径以 `PROJECT_CONSTITUTION.md` 为准，开发执行方式以 `DEVELOPMENT_GUIDE.md` 为准。
+
 ## 现状
 
 DeepSeek API 已接入（`deepseek-v4-flash`），所有静态/兜底数据已删除，校验失败直接抛错。`design.md` / `event_pool.md` / `diary.md` 已对齐。

@@ -1,0 +1,221 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/scenes/ScavengeScene.cs" id="1_scavenge"]
+[ext_resource type="Script" path="res://scripts/scenes/PlayerCharacter.cs" id="2_player"]
+[ext_resource type="Script" path="res://scripts/scenes/CollectibleItem.cs" id="3_item"]
+
+[node name="ScavengeScene" type="Node2D"]
+script = ExtResource("1_scavenge")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="Background" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.02, 0.05, 0.08, 1)
+
+[node name="FloorLabel" type="Label" parent="Background"]
+layout_mode = 0
+offset_left = 440.0
+offset_top = 600.0
+offset_right = 840.0
+offset_bottom = 660.0
+text = "深海教室 — 物资搜集"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.3, 0.5, 0.7, 0.6)
+
+[node name="CollectionZone" type="Area2D" parent="." groups=["collection_zone"]]
+position = Vector2(1100, 600)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CollectionZone"]
+shape = SubResource("CircleShape2D_zone")
+
+[node name="ZoneLabel" type="Label" parent="CollectionZone"]
+position = Vector2(-50, -20)
+text = "[投放区]"
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.3, 0.9, 0.5, 0.9)
+
+[node name="PlayerCharacter" type="CharacterBody2D" parent="."]
+position = Vector2(200, 500)
+script = ExtResource("2_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerCharacter"]
+shape = SubResource("CircleShape2D_player")
+
+[node name="PlayerSprite" type="ColorRect" parent="PlayerCharacter"]
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+color = Color(0.3, 0.7, 0.9, 1)
+
+[node name="Items" type="Node2D" parent="."]
+
+[node name="Item1" type="Area2D" parent="Items"]
+position = Vector2(300, 300)
+script = ExtResource("3_item")
+ItemId = "food_pack_1"
+ItemName = "食物包"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Items/Item1"]
+shape = SubResource("CircleShape2D_item")
+
+[node name="ItemSprite" type="ColorRect" parent="Items/Item1"]
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+color = Color(0.9, 0.7, 0.3, 1)
+
+[node name="ItemLabel" type="Label" parent="Items/Item1"]
+position = Vector2(-20, -30)
+text = "食物"
+theme_override_font_sizes/font_size = 11
+
+[node name="Item2" type="Area2D" parent="Items"]
+position = Vector2(600, 350)
+script = ExtResource("3_item")
+ItemId = "water_bottle_1"
+ItemName = "水瓶"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Items/Item2"]
+shape = SubResource("CircleShape2D_item")
+
+[node name="ItemSprite" type="ColorRect" parent="Items/Item2"]
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+color = Color(0.3, 0.5, 0.9, 1)
+
+[node name="ItemLabel" type="Label" parent="Items/Item2"]
+position = Vector2(-20, -30)
+text = "水瓶"
+theme_override_font_sizes/font_size = 11
+
+[node name="Item3" type="Area2D" parent="Items"]
+position = Vector2(500, 150)
+script = ExtResource("3_item")
+ItemId = "medkit_1"
+ItemName = "医疗包"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Items/Item3"]
+shape = SubResource("CircleShape2D_item")
+
+[node name="ItemSprite" type="ColorRect" parent="Items/Item3"]
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+color = Color(0.9, 0.3, 0.3, 1)
+
+[node name="ItemLabel" type="Label" parent="Items/Item3"]
+position = Vector2(-20, -30)
+text = "医疗包"
+theme_override_font_sizes/font_size = 11
+
+[node name="Item4" type="Area2D" parent="Items"]
+position = Vector2(800, 500)
+script = ExtResource("3_item")
+ItemId = "food_pack_2"
+ItemName = "食物包"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Items/Item4"]
+shape = SubResource("CircleShape2D_item")
+
+[node name="ItemSprite" type="ColorRect" parent="Items/Item4"]
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+color = Color(0.9, 0.7, 0.3, 1)
+
+[node name="ItemLabel" type="Label" parent="Items/Item4"]
+position = Vector2(-20, -30)
+text = "食物"
+theme_override_font_sizes/font_size = 11
+
+[node name="Item5" type="Area2D" parent="Items"]
+position = Vector2(150, 500)
+script = ExtResource("3_item")
+ItemId = "book_1"
+ItemName = "旧课本"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Items/Item5"]
+shape = SubResource("CircleShape2D_item")
+
+[node name="ItemSprite" type="ColorRect" parent="Items/Item5"]
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+color = Color(0.6, 0.5, 0.4, 1)
+
+[node name="ItemLabel" type="Label" parent="Items/Item5"]
+position = Vector2(-20, -30)
+text = "课本"
+theme_override_font_sizes/font_size = 11
+
+[node name="Item6" type="Area2D" parent="Items"]
+position = Vector2(950, 200)
+script = ExtResource("3_item")
+ItemId = "water_bottle_2"
+ItemName = "水瓶"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Items/Item6"]
+shape = SubResource("CircleShape2D_item")
+
+[node name="ItemSprite" type="ColorRect" parent="Items/Item6"]
+offset_left = -15.0
+offset_top = -15.0
+offset_right = 15.0
+offset_bottom = 15.0
+color = Color(0.3, 0.5, 0.9, 1)
+
+[node name="ItemLabel" type="Label" parent="Items/Item6"]
+position = Vector2(-20, -30)
+text = "水瓶"
+theme_override_font_sizes/font_size = 11
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="HUD" type="PanelContainer" parent="CanvasLayer"]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 320.0
+offset_bottom = 160.0
+
+[node name="HUDVBox" type="VBoxContainer" parent="CanvasLayer/HUD"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TimerLabel" type="Label" parent="CanvasLayer/HUD/HUDVBox"]
+text = "剩余 60s"
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 0.9, 0.3, 1)
+
+[node name="ProgressBar" type="ProgressBar" parent="CanvasLayer/HUD/HUDVBox"]
+custom_minimum_size = Vector2(280, 20)
+layout_mode = 2
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="CountLabel" type="Label" parent="CanvasLayer/HUD/HUDVBox"]
+text = "0/6 物品"
+theme_override_font_sizes/font_size = 18
+
+[node name="Timer" type="Timer" parent="."]
+one_shot = true
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_player"]
+radius = 20.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_item"]
+radius = 20.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_zone"]
+radius = 60.0

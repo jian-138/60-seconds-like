@@ -1,0 +1,112 @@
+[gd_scene load_steps=2 format=3 uid="uid://deepsea_main"]
+
+[ext_resource type="Script" path="res://scripts/Bootstrap.cs" id="1_bootstrap"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_bootstrap")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0313726, 0.0784314, 0.14902, 1)
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 48.0
+offset_right = 900.0
+offset_bottom = 132.0
+theme_override_font_sizes/font_size = 34
+text = "Deep Sea High School / Godot Migration"
+
+[node name="Status" type="Label" parent="."]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 110.0
+offset_right = 1180.0
+offset_bottom = 144.0
+text = "Initializing..."
+
+[node name="Actions" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 156.0
+offset_right = 1180.0
+offset_bottom = 196.0
+theme_override_constants/separation = 12
+
+[node name="NewGameButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "新建游戏"
+
+[node name="LoadButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "读取存档"
+
+[node name="SaveButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "保存存档"
+
+[node name="LlmLoadoutButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "LLM 开局"
+
+[node name="SupplyButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "示例分配"
+
+[node name="ExpeditionButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "示例探索"
+
+[node name="EventButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "打开事件"
+
+[node name="ResolveButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "执行选项"
+
+[node name="FreeTextEventButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "文本事件"
+
+[node name="PreviewFreeTextButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "生成裁定"
+
+[node name="ConfirmFreeTextButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "确认裁定"
+
+[node name="AdvanceDayButton" type="Button" parent="Actions"]
+layout_mode = 2
+text = "推进一天"
+
+[node name="FreeTextInput" type="LineEdit" parent="."]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 202.0
+offset_right = 1180.0
+offset_bottom = 236.0
+placeholder_text = "输入示例自由文本，调试 RESOURCE_PICK / 广播裁定链路"
+
+[node name="Summary" type="RichTextLabel" parent="."]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 252.0
+offset_right = 1180.0
+offset_bottom = 680.0
+bbcode_enabled = true
+fit_content = true
+text = "Initializing migration..."

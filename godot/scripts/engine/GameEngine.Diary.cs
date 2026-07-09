@@ -1,0 +1,78 @@
+using DeepSea.Data;
+using DeepSea.Types;
+
+namespace DeepSea.Engine;
+
+public static partial class GameEngine
+{
+    public static GameStateData BuildDiaryReport(GameStateData state, EventHistory? previousHistory = null)
+    {
+        var next = CloneState(state);
+        var highlights = new List<string>();
+        var summary = previousHistory?.Result ?? "窗外还是永恒黑海，广播还是按时响起。至少今天你们还在名单上。";
+
+        foreach (var character in next.Characters)
+        {
+            if (character.State == CharacterLocation.Dead) continue;
+            character.Hunger -= 1;
+            character.Thirst -= 1;
+            NormalizeCharacter(character);
+        }
+
+        if (previousHistory is not null) highlights.Add($"昨日事件：{previousHistory.Title}");
+
+        foreach (var character in next.Characters)
+        {
+            if (character.State == CharacterLocation.Dead)
+                highlights.Add($"{character.Name} 已无法继续坚持。");
+            else if (character.Sick >= 4)
+                highlights.Add($"{character.Name} 的病情正在明显恶化。");
+            else if (character.State == CharacterLocation.Mad)
+                highlights.Add($"{character.Name} 目前只剩本能反应。");
+        }
+
+        next = ResolveExpedition(next, highlights);
+        var aliveCount = next.Characters.Count(c => c.State != CharacterLocation.Dead);
+        if (aliveCount == 0)
+        {
+            next.Phase = GamePhase.GameOver;
+            next.CurrentEnding = "全员死亡";
+            next.Report = new DayReport
+            {
+                Day = next.Day,
+                Title = $"第 {next.Day} 天：广播终于安静了",
+                Summary = "最后一盏灯灭了，海景第一高中正式成为真正的海景。",
+                Highlights = highlights,
+            };
+            next.Ui.ActiveOverlay = GameOverlay.GameOver;
+            next.Ui.HasUnreadDiary = false;
+            next.Ui.DiaryEnhanced = null;
+            next.Ui.EventEnhanced = null;
+            return next;
+        }
+
+        next.Phase = GamePhase.Diary;
+        next.Report = new DayReport
+        {
+            Day = next.Day,
+            Title = $"第 {next.Day} 天：又撑过了一轮",
+            Summary = summary,
+            Highlights = highlights,
+        };
+        next.Ui.ActiveOverlay = GameOverlay.Diary;
+        next.Ui.HasUnreadDiary = true;
+        next.Ui.DiaryEnhanced = null;
+        next.Ui.EventEnhanced = null;
+        next.CurrentEvent = null;
+        next.CurrentEnding = null;
+        return next;
+    }
+
+    public static GameStateData AdvanceDay(GameStateData state)
+    {
+        var next = CloneState(state);
+        next.Day += 1;
+        next.CurrentEvent = null;
+        return BuildDiaryReport(next, state.History.LastOrDefault());
+    }
+}
