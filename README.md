@@ -1,67 +1,72 @@
 # 60s like
 
-深海校园生存题材项目。当前实现主线是 Godot 4.6 Mono；React + TypeScript + Vite 版本是早期 demo / 迁移参考。
+深海校园生存游戏。当前主线是 `godot/` 下的 Godot 4.6 Mono 版本；React + TypeScript + Vite 版本只作为早期 demo 和迁移参考。
 
-权威产品口径见：
+## 快速运行 Godot 主线
 
-- `PROJECT_CONSTITUTION.md`
-- `DEVELOPMENT_GUIDE.md`
+前置环境：
 
-当前阶段优先完成 LLM 版本：新游戏初始化、每日事件、随机结局线和自由文本裁定优先依赖 DeepSeek 风格 LLM 接口，但未来非 LLM 模式必须作为显式产品模式重新设计，不能使用静默兜底事件池。
+- Godot 4.6 Mono
+- .NET SDK 8 或更新版本
+- DeepSeek 兼容 API Key
 
-## 环境变量
-
-React demo 或 Web LLM 调试在项目根目录创建 `.env.local`：
+在项目根目录创建 `.env.local`：
 
 ```env
-VITE_DEEPSEEK_API_KEY=your-deepseek-api-key
-VITE_DEEPSEEK_MODEL=deepseek-v4-flash
-VITE_DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_API_KEY=your-deepseek-api-key
+DEEPSEEK_MODEL=deepseek-v4-flash
+DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
 ```
 
-说明：
+也兼容旧 Web demo 使用的 `VITE_DEEPSEEK_API_KEY`、`VITE_DEEPSEEK_MODEL`、`VITE_DEEPSEEK_BASE_URL`。
 
-- `VITE_DEEPSEEK_API_KEY`：必填。缺失时无法开始或推进游戏。
-- `VITE_DEEPSEEK_MODEL`：可选，默认 flash 系列
-- `VITE_DEEPSEEK_BASE_URL`：可选，默认 `https://api.deepseek.com/v1`
+运行：
 
-## React demo 本地启动
+```powershell
+cd "E:\60s like\godot"
+dotnet build .\DeepSea.csproj -v:minimal /nr:false
+godot --path .
+```
 
-```bash
+场景加载检查：
+
+```powershell
+cd "E:\60s like\godot"
+godot --headless --path . --script res://tools/check_scenes.gd
+```
+
+如果没有配置 API Key，新游戏或每日事件生成会停在可重试错误页；当前阶段不提供静默本地事件兜底。
+
+## 当前玩法口径
+
+- LLM 负责生成开局随机物品、随机宠物、每日事件、4 条随机故事线、日记润色和自由文本裁定。
+- 本地 C# 规则层负责校验 JSON，并结算资源、角色、库存、探索、宠物、结局进度和阈值。
+- 结局为 6 条线：全员死亡和宠物占领学校为固定结局，其余 4 条为每局随机故事线。
+- 每日事件分类保留 `HYGIENE / TRADE / MAP_RELATED / PET / DANGER / CHARACTER / ENDING`。
+- `RESOURCE_PICK` 是正式交互类型，支持本地候选资源/物品和自由文本方案裁定。
+
+## React Demo
+
+React 版本仍可作为参考运行，但不是当前主线：
+
+```powershell
 npm install
 npm run dev
 ```
 
-## 游戏架构口径
+## 关键文档
 
-- LLM 负责生成随机物品、随机宠物、每日事件、结局线、日记润色和自由文本裁定。
-- 本地规则层负责校验 LLM JSON、修复可修复字段，并应用资源、角色、库存、探索、宠物和结局状态。
-- Godot 主线使用“封面 / 加载 / 主场景 + 覆盖层 / 独立地图探索系统”的方向，不回退到多页面流程。
-- `RESOURCE_PICK` 是正式交互类型：玩家可选择 Food/Water 或医疗箱/随机物资方向，也可提交自由文本方案交给 LLM 裁定；同一事件内不混合 Food/Water 与其他物资。
+- `PROJECT_CONSTITUTION.md`：最高优先级产品口径
+- `DEVELOPMENT_GUIDE.md`：开发与验证规则
+- `MIGRATION_PLAN_AND_PROGRESS.md`：迁移进度
+- `game_docs/core/design.md`：核心设计说明
+- `game_docs/core/diary.md`：日记与 UI 流程
+- `game_docs/core/event_pool.md`：事件协议和设计参考
 
-## 美术资产库
+## 常用验证
 
-项目已预留统一的美术资产库目录：
-
-- `public/art/backgrounds/`：游戏背景
-- `public/art/characters/`：人物立绘
-- `public/art/title/`：标题页
-- `public/art/endings/`：结局页
-
-程序侧索引文件：
-
-- `src/data/artLibrary.ts`
-
-建议流程：
-
-- 把正式图片放进 `public/art/...`
-- 在 `artLibrary` 中登记资源路径与备注
-- 参考 `artLibraryTemplate` 新增正式条目
-
-## 校验
-
-```bash
-npm run check
-npm test
-npm run build
+```powershell
+cd "E:\60s like\godot"
+dotnet build .\DeepSea.csproj -v:minimal /nr:false
+godot --headless --path . --script res://tools/check_scenes.gd
 ```
