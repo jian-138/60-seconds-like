@@ -70,3 +70,9 @@ cd "E:\60s like\godot"
 dotnet build .\DeepSea.csproj -v:minimal /nr:false
 godot --headless --path . --script res://tools/check_scenes.gd
 ```
+
+## 策划调参入口
+
+- `godot/tuning/balance.json`：策划主入口。可改初始物资数量、基础代谢间隔、探索回报、目标结局天数和随机故事线主题要求。
+- `godot/tuning/README.md`：每个字段的中文说明。
+- `game_docs/core/design.md`：玩法口径和数值设计说明。

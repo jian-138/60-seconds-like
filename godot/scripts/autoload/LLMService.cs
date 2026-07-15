@@ -1,4 +1,5 @@
 ﻿using Godot;
+using DeepSea.Data;
 using DeepSea.Types;
 using System.IO;
 using System.Net.Http.Headers;
@@ -101,8 +102,8 @@ public partial class LLMService : Node
                 GD.Print($"[LLM] 物资第{attempt}次 原始{rawItems.Count}个: [{string.Join(", ", rawItems)}]");
                 GD.Print($"[LLM] 物资第{attempt}次 过滤{items.Count}个: [{string.Join(", ", items)}]");
 
-                if (items.Count >= 7)
-                    return (items.Take(7).ToList(), pet, endingLines);
+                if (items.Count >= GameBalance.InitialOwnedItemMin)
+                    return (items.Take(GameBalance.InitialGeneratedItemPoolSize).ToList(), pet, endingLines);
 
                 GD.Print($"[LLM] 第 {attempt} 次物资生成仅得 {items.Count} 个有效道具，重试...");
             }
@@ -114,7 +115,7 @@ public partial class LLMService : Node
         }
 
         throw new LlmGenerationException("initial_loadout_items_invalid",
-            "两次尝试后仍无法生成 7 个有效物资，请检查 LLM 输出");
+            $"两次尝试后仍无法生成 {GameBalance.InitialOwnedItemMin} 个有效物资，请检查 LLM 输出");
     }
 
     public async Task<(ActiveEvent Event, DayEventDebug Debug)> GenerateDayEvent(GameStateData state, NarrativeChain? chainContext = null)

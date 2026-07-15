@@ -11,12 +11,17 @@ public static partial class GameEngine
         var highlights = new List<string>();
         var summary = previousHistory?.Result ?? "窗外还是永恒黑海，广播还是按时响起。至少今天你们还在名单上。";
 
-        foreach (var character in next.Characters)
+        if (ShouldApplyMetabolism(next.Day))
         {
-            if (character.State == CharacterLocation.Dead) continue;
-            character.Hunger -= 1;
-            character.Thirst -= 1;
-            NormalizeCharacter(character);
+            foreach (var character in next.Characters)
+            {
+                if (character.State == CharacterLocation.Dead) continue;
+                character.Hunger -= 1;
+                character.Thirst -= 1;
+                NormalizeCharacter(character);
+            }
+
+            highlights.Add("今日基础代谢结算：所有存活角色饥饿和口渴各下降 1。");
         }
 
         if (previousHistory is not null) highlights.Add($"昨日事件：{previousHistory.Title}");
@@ -75,4 +80,7 @@ public static partial class GameEngine
         next.CurrentEvent = null;
         return BuildDiaryReport(next, state.History.LastOrDefault());
     }
+
+    private static bool ShouldApplyMetabolism(int day) =>
+        GameBalance.MetabolismIntervalDays <= 1 || day % GameBalance.MetabolismIntervalDays == 0;
 }

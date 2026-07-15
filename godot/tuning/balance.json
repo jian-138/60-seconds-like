@@ -1,0 +1,34 @@
+{
+  "initialItems": {
+    "generatedPoolSize": 12,
+    "ownedMin": 8,
+    "ownedMax": 12
+  },
+  "metabolism": {
+    "intervalDays": 2
+  },
+  "expeditionRewards": {
+    "foodMin": 1,
+    "foodMax": 5,
+    "waterMin": 0,
+    "waterMax": 3,
+    "tiezhuFoodBonus": 1,
+    "tiezhuWaterBonus": 1
+  },
+  "pacing": {
+    "targetEndingDayMin": 20,
+    "targetEndingDayMax": 25
+  },
+  "endingTheme": {
+    "requirement": "随机故事线必须和高考强相关",
+    "examples": [
+      "准考证",
+      "监考老师",
+      "模拟考",
+      "分数线",
+      "志愿填报",
+      "考场广播",
+      "教务处通知"
+    ]
+  }
+}

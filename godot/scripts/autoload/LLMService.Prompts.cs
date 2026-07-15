@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DeepSea.Data;
 using DeepSea.Types;
 
 namespace DeepSea.Autoload;
@@ -80,6 +81,7 @@ public partial class LLMService
                 "SELECT 可以有 2 到 4 个 choices。",
                 "不要发明新的资源 key。",
                 "endingDelta 只能使用 payload.endingLines 中列出的 key；不要输出 vacation、cancelExam、transfer、detention 等旧固定结局 key。",
+                $"ENDING 或推进 endingDelta 的事件必须满足主题要求：{GameBalance.EndingThemeRequirement}。示例：{GameBalance.EndingThemeExamples}。",
                 "风格：深海高中、抽象黑色幽默，但底层有明确生存压力。",
             },
         };
@@ -124,11 +126,12 @@ public partial class LLMService
                 },
                 constraints = new[]
                 {
-                    "返回 exactly 10 个唯一中文道具名，本地代码会抽取开局子集。",
+                    $"返回 exactly {GameBalance.InitialGeneratedItemPoolSize} 个唯一中文道具名，本地代码会抽取 {GameBalance.InitialOwnedItemMin}-{GameBalance.InitialOwnedItemMax} 个作为初始获得物资。",
                     "道具必须是学校/深海相关工具、仪器、样本、装饰、钥匙、灯具、广播设备、头盔等。",
                     "道具不得是食物、饮料、医疗包、药物、高考试卷或活体宠物。",
                     "生成 exactly 1 个随机宠物，宠物名和描述必须是中文。",
                     "生成 exactly 4 条随机故事线结局；不要使用固定旧结局名：终于放假、高考取消、永久留校、转学成功。",
+                    $"故事线必须满足主题要求：{GameBalance.EndingThemeRequirement}。示例：{GameBalance.EndingThemeExamples}；预计 {GameBalance.TargetEndingDayMin}-{GameBalance.TargetEndingDayMax} 天抵达结局。",
                     "故事线必须是深海校园风格，适合被每日事件逐步牵引到 10/10。",
                     "不要输出英文道具名，不要输出拼音。",
                 },

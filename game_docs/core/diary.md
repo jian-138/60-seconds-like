@@ -42,7 +42,7 @@ Godot 主线采用游戏状态驱动 + 分层渲染。UI 是“游戏场景”�
 
 ```text
 DAY_START
-  -> 结算新一天：Food/Water 消耗、角色 hungry/thirsty/health/mood、异常状态、结局线
+  -> 结算新一天：Food/Water 基础代谢每两天扣减一次、角色 hungry/thirsty/health/mood、异常状态、结局线
   -> RETURN_STATE：如有探索角色成功归来，展示归来开局页
   -> DIARY_STATE：日记覆盖层总结上一日和新一天状态
   -> SUPPLY_STATE：物资分配覆盖层

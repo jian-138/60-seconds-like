@@ -62,8 +62,19 @@ public static partial class GameEngine
         }
 
         explorer.State = explorer.Mood > 0 ? CharacterLocation.Home : CharacterLocation.Mad;
-        var foodGain = 1 + Math.Max(0, state.Expedition.RewardBonus);
-        var waterGain = Random.Shared.NextDouble() > 0.45 ? 1 : 0;
+        var isTiezhu = explorer.Id == "tiezhu";
+        var baseRewardBonus = (isTiezhu ? 1 : 0) + state.Expedition.ItemIds.Count;
+        var eventRewardBonus = Math.Max(0, state.Expedition.RewardBonus - baseRewardBonus);
+        var foodGain = Random.Shared.Next(
+                GameBalance.ExpeditionFoodMin,
+                GameBalance.ExpeditionFoodMax + 1)
+            + (isTiezhu ? GameBalance.TiezhuExpeditionFoodBonus : 0)
+            + eventRewardBonus;
+        var waterGain = Random.Shared.Next(
+                GameBalance.ExpeditionWaterMin,
+                GameBalance.ExpeditionWaterMax + 1)
+            + (isTiezhu ? GameBalance.TiezhuExpeditionWaterBonus : 0)
+            + eventRewardBonus;
         next.Resources.Food = ClampResource(next.Resources.Food + foodGain);
         next.Resources.Water = ClampResource(next.Resources.Water + waterGain);
         ReturnExpeditionItems(next.Inventory.Items, state.Expedition.ItemIds, state.Day);

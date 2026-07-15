@@ -224,9 +224,14 @@ public partial class GameState
         state.Endings = state.EndingLines.ToDictionary(e => e.Key, e => state.Endings.TryGetValue(e.Key, out var current) ? current : 0);
         state.ItemsGenerated = true;
         state.LoadoutStatus = LoadoutStatus.Ready;
-        foreach (var itemName in items)
+        var ownedTarget = Random.Shared.Next(
+            Math.Min(GameBalance.InitialOwnedItemMin, items.Count),
+            Math.Min(GameBalance.InitialOwnedItemMax, items.Count) + 1);
+        var shuffledItems = items.OrderBy(_ => Random.Shared.Next()).ToList();
+        for (var i = 0; i < shuffledItems.Count; i++)
         {
-            var owned = new Random().NextDouble() < 0.6;
+            var itemName = shuffledItems[i];
+            var owned = i < ownedTarget;
             state.Inventory.Items.Add(BootstrapData.BuildInventoryItem(itemName, owned,
                 sourceLabel: owned ? "初始获得" : "尚未获得", acquiredDay: owned ? 1 : null));
         }
