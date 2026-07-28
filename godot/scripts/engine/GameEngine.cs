@@ -44,6 +44,22 @@ public static partial class GameEngine
     public static List<string> GetInventoryItems(GameStateData s) =>
         s.Inventory.Items.Where(IsItemAvailable).Select(i => i.Name).ToList();
 
+    public static List<InventoryItem> GetResourcePickItemCandidates(GameStateData s) =>
+        s.Inventory.Items
+            .Where(IsItemAvailable)
+            .Where(i => i.Kind is "random" or "fixed" or "medical")
+            .OrderBy(i => i.Kind == "random" ? 0 : i.Kind == "medical" ? 1 : 2)
+            .ThenBy(i => i.AcquiredDay ?? 0)
+            .ThenBy(i => i.Name)
+            .ToList();
+
+    public static List<InventoryItem> GetInventoryRewardCandidates(GameStateData s) =>
+        s.Inventory.Items
+            .Where(i => !i.Owned && i.Kind == "random" && !i.Consumed && !i.CarriedAway)
+            .OrderBy(i => i.AcquiredDay ?? int.MaxValue)
+            .ThenBy(i => i.Name)
+            .ToList();
+
     public static List<InventoryItem> GetTradeCandidates(GameStateData s) =>
         s.Inventory.Items
             .Where(IsItemAvailable)
@@ -52,16 +68,42 @@ public static partial class GameEngine
             .ThenBy(i => i.Name)
             .ToList();
 
+    public static List<InventoryItem> GetSpecialItemCandidates(GameStateData s) =>
+        s.Inventory.Items
+            .Where(IsItemAvailable)
+            .Where(i => i.Kind == "random")
+            .OrderBy(i => i.AcquiredDay ?? 0)
+            .ThenBy(i => i.Name)
+            .ToList();
+
+    public static double GetSeaMonsterCrisisChance(int day)
+    {
+        if (day < GameBalance.SeaMonsterStartDay) return 0;
+        var periods = (day - GameBalance.SeaMonsterStartDay) / GameBalance.SeaMonsterChancePeriodDays;
+        return Math.Min(1, GameBalance.SeaMonsterBaseChance + periods * GameBalance.SeaMonsterChanceStep);
+    }
+
+    public static bool ShouldTriggerSeaMonsterCrisis(GameStateData state) =>
+        state.Day >= GameBalance.SeaMonsterStartDay &&
+        Random.Shared.NextDouble() < GetSeaMonsterCrisisChance(state.Day);
+
     public static string BuildDebugSnapshot(GameStateData state)
     {
-        var snap = new { day = state.Day, phase = state.Phase.ToString(), resources = state.Resources, expedition = state.Expedition, endings = state.Endings, inventory = state.Inventory.Items, characters = state.Characters.Select(c => new { name = c.Name, state = c.State.ToString(), health = c.Health, hunger = c.Hunger, thirst = c.Thirst, sick = c.Sick, mood = c.Mood }), pets = state.Pets, lastHistory = state.History.TakeLast(3), dayEventDebug = state.DayEventDebug, narrativeChain = state.NarrativeChain };
+        var snap = new { day = state.Day, phase = state.Phase.ToString(), teacher = state.SelectedTeacherType?.ToString(), resources = state.Resources, study = state.StudyState, pendingExam = state.PendingExamResult, pendingExile = state.PendingExileRequired, expedition = state.Expedition, endings = state.Endings, inventory = state.Inventory.Items, characters = state.Characters.Select(c => new { id = c.Id, name = c.Name, role = c.RoleType.ToString(), teacherType = c.TeacherType?.ToString(), state = c.State.ToString(), removalCause = c.RemovalCause.ToString(), health = c.Health, hunger = c.Hunger, thirst = c.Thirst, sick = c.Sick, mood = c.Mood }), pets = state.Pets, lastHistory = state.History.TakeLast(3), dayEventDebug = state.DayEventDebug, narrativeChain = state.NarrativeChain };
         return System.Text.Json.JsonSerializer.Serialize(snap, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
     private static void NormalizeCharacter(CharacterState c)
     {
         c.Health = ClampStat(c.Health); c.Hunger = ClampStat(c.Hunger); c.Thirst = ClampStat(c.Thirst); c.Sick = ClampStat(c.Sick); c.Mood = ClampMood(c.Mood);
-        if (c.Health <= 0 || c.Hunger <= 0 || c.Thirst <= 0 || c.Sick >= MaxStat) { c.Health = 0; c.State = CharacterLocation.Dead; c.Mood = 0; return; }
+        if (c.Health <= 0 || c.Hunger <= 0 || c.Thirst <= 0 || c.Sick >= MaxStat)
+        {
+            c.Health = 0;
+            c.State = CharacterLocation.Dead;
+            c.Mood = 0;
+            if (c.RemovalCause == RemovalCause.None) c.RemovalCause = RemovalCause.Death;
+            return;
+        }
         if (c.State != CharacterLocation.Away) c.State = c.Mood > 0 ? CharacterLocation.Home : CharacterLocation.Mad;
     }
 
@@ -76,7 +118,8 @@ public static partial class GameEngine
         foreach (var t in targets)
         {
             t.Health = ClampStat(t.Health + (effect.Health ?? 0)); t.Hunger = ClampStat(t.Hunger + (effect.Hunger ?? 0)); t.Thirst = ClampStat(t.Thirst + (effect.Thirst ?? 0)); t.Sick = ClampStat(t.Sick + (effect.Sick ?? 0));
-            if (effect.Mood.HasValue) { if (t.Id == "laoma" && effect.Mood.Value < 0) continue; t.Mood = ClampMood(t.Mood + effect.Mood.Value); }
+            if (effect.Mood.HasValue) t.Mood = ClampMood(t.Mood + effect.Mood.Value);
+            if (effect.Mutated.HasValue) t.IsMutated = effect.Mutated.Value;
         }
     }
 
@@ -138,10 +181,14 @@ public static partial class GameEngine
     private static bool IsItemAvailable(InventoryItem item) =>
         item.Owned && item.Usable && !item.Damaged && !item.Consumed && !item.CarriedAway;
 
+    private static bool IsMedicalItemName(string name) => name is "医疗箱" or "医疗包";
+
     private static string? GetChoiceDisabledReason(GameStateData s, EventChoice choice)
     {
         var o = s.Inventory.Items.Where(IsItemAvailable).Select(i => i.Name).ToHashSet();
         if (!string.IsNullOrWhiteSpace(choice.RequiredItem) && !o.Contains(choice.RequiredItem)) return $"缺少 {choice.RequiredItem}";
+        var missingRemovedItem = choice.InventoryRemove.FirstOrDefault(name => !o.Contains(name));
+        if (!string.IsNullOrWhiteSpace(missingRemovedItem)) return $"缺少 {missingRemovedItem}";
         if (choice.ConsumesResource == "food" && s.Resources.Food < 1) return "食物不足";
         if (choice.ConsumesResource == "water" && s.Resources.Water < 1) return "饮水不足";
         if (choice.ConsumesResource == "medkit" && !s.Resources.Medkit) return "医疗箱不足";

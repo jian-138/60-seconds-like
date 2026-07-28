@@ -18,7 +18,7 @@ public partial class MainGame : Control
     private RichTextLabel _detailStats = null!;
     private HBoxContainer _petRow = null!;
     private Control _overlayMask = null!;
-    private Control _overlayDiary = null!, _overlayBag = null!, _overlaySupply = null!, _overlayExpedition = null!, _overlayEvent = null!, _overlayGameOver = null!;
+    private Control _overlayDiary = null!, _overlayBag = null!, _overlaySupply = null!, _overlayStudy = null!, _overlayExpedition = null!, _overlayEvent = null!, _overlayGameOver = null!, _overlayTeacherSelect = null!;
     private Button _diaryBtn = null!;
     private readonly Dictionary<string, Texture2D> _portraitTextures = new();
 
@@ -64,6 +64,10 @@ public partial class MainGame : Control
         _overlayDiary = _overlayMask.GetNode<Control>("DiaryOverlay");
         _overlayBag = _overlayMask.GetNode<Control>("BagOverlay");
         _overlaySupply = _overlayMask.GetNode<Control>("SupplyOverlay");
+        _overlayTeacherSelect = _overlayMask.GetNodeOrNull<Control>("TeacherSelectOverlay")
+            ?? CreateRuntimeOverlay("TeacherSelectOverlay", "TeacherSelectVBox", 360, 210);
+        _overlayStudy = _overlayMask.GetNodeOrNull<Control>("StudyOverlay")
+            ?? CreateRuntimeOverlay("StudyOverlay", "StudyVBox", 520, 330);
         _overlayExpedition = _overlayMask.GetNode<Control>("ExpeditionOverlay");
         _overlayEvent = _overlayMask.GetNode<Control>("EventOverlay");
         _overlayGameOver = _overlayMask.GetNode<Control>("GameOverOverlay");
@@ -108,6 +112,27 @@ public partial class MainGame : Control
 
         RefreshAll();
         RefreshOverlay();
+    }
+
+    private Control CreateRuntimeOverlay(string overlayName, string vboxName, float halfWidth, float halfHeight)
+    {
+        var panel = new PanelContainer { Name = overlayName, Visible = false };
+        panel.AnchorLeft = 0.5f;
+        panel.AnchorTop = 0.5f;
+        panel.AnchorRight = 0.5f;
+        panel.AnchorBottom = 0.5f;
+        panel.OffsetLeft = -halfWidth;
+        panel.OffsetTop = -halfHeight;
+        panel.OffsetRight = halfWidth;
+        panel.OffsetBottom = halfHeight;
+        panel.GrowHorizontal = Control.GrowDirection.Both;
+        panel.GrowVertical = Control.GrowDirection.Both;
+
+        var vbox = new VBoxContainer { Name = vboxName };
+        vbox.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(vbox);
+        _overlayMask.AddChild(panel);
+        return panel;
     }
 
     public override void _ExitTree()

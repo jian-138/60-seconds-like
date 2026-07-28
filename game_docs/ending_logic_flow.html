@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>结局判定逻辑流程图</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif;
+      background: #111827;
+      color: #eef2ff;
+    }
+    header {
+      padding: 22px 32px;
+      background: #172033;
+      border-bottom: 1px solid #2b3650;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+    p {
+      margin: 0;
+      color: #cbd5e1;
+      line-height: 1.6;
+      font-size: 15px;
+    }
+    main {
+      padding: 24px;
+    }
+    .stage {
+      overflow: auto;
+      background: #f6f8fc;
+      border-radius: 10px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+    }
+    img {
+      display: block;
+      width: 2200px;
+      max-width: none;
+      height: auto;
+    }
+    .tips {
+      padding: 16px 32px 28px;
+      color: #d9e2f2;
+    }
+    code {
+      background: #243047;
+      color: #fff3bf;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>结局判定逻辑流程图</h1>
+    <p>把 <code>ending_logic_flow.svg</code> 拖进 Figma / FigJam 可继续编辑；飞书里建议发送 <code>ending_logic_flow.png</code> 作为预览图。</p>
+  </header>
+  <main>
+    <div class="stage">
+      <img src="./ending_logic_flow.svg" alt="结局判定逻辑流程图" />
+    </div>
+  </main>
+  <div class="tips">
+    判定顺序：全员死亡优先，其次宠物结局，最后检查其他随机故事线是否完成 4 个前置 ending event。
+  </div>
+</body>
+</html>

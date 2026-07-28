@@ -1,0 +1,303 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1700" viewBox="0 0 2400 1700">
+  <defs>
+    <style>
+      .canvas { fill: #f5f7fb; }
+      .title { font: 700 46px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #20263a; }
+      .subtitle { font: 400 20px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #687084; }
+      .frame { fill: #ffffff; stroke: #b8c0d4; stroke-width: 3; rx: 22; }
+      .frame-title { font: 700 28px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #1d2435; }
+      .section-title { font: 700 20px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #2c344a; }
+      .label { font: 500 18px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #2d3548; }
+      .small { font: 400 15px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #596175; }
+      .tiny { font: 400 13px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #596175; }
+      .note { font: 400 17px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #374151; }
+      .hotspot { fill: rgba(255, 89, 89, 0.13); stroke: #ff5959; stroke-width: 3; stroke-dasharray: 9 6; }
+      .hotspot-label { fill: #ff5959; font: 700 17px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; }
+      .hotspot-pill { fill: #fff0f0; stroke: #ff5959; stroke-width: 2; rx: 14; }
+      .arrow { fill: none; stroke: #3867d6; stroke-width: 4; }
+      .arrow-label { font: 600 16px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #3867d6; }
+      .muted-box { fill: #f1f4fa; stroke: #d7deec; stroke-width: 2; rx: 14; }
+      .screen-bg { fill: #eef6fb; stroke: #cad6e6; stroke-width: 2; rx: 16; }
+      .floor { fill: #e9dccb; }
+      .wall { fill: #f7eadf; }
+      .desk { fill: #be8d5a; stroke: #8a613d; stroke-width: 2; rx: 8; }
+      .chair { fill: #6f8fb8; stroke: #496886; stroke-width: 2; rx: 8; }
+      .student-head { fill: #ffd7b5; stroke: #9a6845; stroke-width: 2; }
+      .student-body { fill: #5d8bd9; stroke: #355c9e; stroke-width: 2; rx: 8; }
+      .teacher-body { fill: #6a4c93; stroke: #4b3670; stroke-width: 2; rx: 8; }
+      .window { fill: #bde9ff; stroke: #5aa6cc; stroke-width: 3; rx: 10; }
+      .blackboard { fill: #325244; stroke: #253c32; stroke-width: 3; rx: 10; }
+      .ui-icon { fill: #fff7d6; stroke: #d6a935; stroke-width: 3; rx: 12; }
+      .page-panel { fill: #f9fbff; stroke: #ccd5e7; stroke-width: 2; rx: 14; }
+      .asset { fill: #f2fbf1; stroke: #7eb67a; stroke-width: 2; rx: 12; }
+      .warning { fill: #fff8e7; stroke: #e7b44c; stroke-width: 2; rx: 12; }
+    </style>
+    <marker id="arrowhead" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#3867d6"/>
+    </marker>
+  </defs>
+
+  <rect class="canvas" x="0" y="0" width="2400" height="1700"/>
+
+  <text class="title" x="80" y="80">游戏流程 Figma 设计热区图</text>
+  <text class="subtitle" x="82" y="116">用途：整理游戏页面流程、热区命名与跳转关系。导入 Figma 后可按页面拆 Frame，并继续补充视觉参考。</text>
+
+  <g id="legend" transform="translate(1770,42)">
+    <rect class="muted-box" x="0" y="0" width="550" height="88"/>
+    <rect class="hotspot" x="22" y="22" width="64" height="40"/>
+    <text class="small" x="100" y="47">红色虚线 = 可点击热区 / Hit Area</text>
+    <line class="arrow" x1="318" y1="42" x2="408" y2="42" marker-end="url(#arrowhead)"/>
+    <text class="small" x="420" y="47">蓝线 = 页面跳转</text>
+  </g>
+
+  <g id="directory" transform="translate(80,170)">
+    <rect class="frame" x="0" y="0" width="360" height="470"/>
+    <text class="frame-title" x="28" y="52">游戏目录</text>
+    <rect class="screen-bg" x="28" y="82" width="304" height="240"/>
+    <text class="section-title" x="82" y="125">标题 / LOGO 区</text>
+    <rect class="muted-box" x="70" y="142" width="220" height="46"/>
+    <text class="label" x="132" y="172">开始游戏</text>
+    <rect class="muted-box" x="70" y="202" width="220" height="46"/>
+    <text class="label" x="144" y="232">存档</text>
+    <rect class="muted-box" x="70" y="262" width="220" height="46"/>
+    <text class="label" x="126" y="292">读取存档</text>
+    <rect class="muted-box" x="70" y="322" width="220" height="46"/>
+    <text class="label" x="144" y="352">设置</text>
+    <rect class="muted-box" x="28" y="392" width="304" height="44"/>
+    <text class="tiny" x="46" y="418">目录说明：开始进入主背景；存档/读取管理进度。</text>
+  </g>
+
+  <g id="main-background" transform="translate(520,160)">
+    <rect class="frame" x="0" y="0" width="850" height="650"/>
+    <text class="frame-title" x="30" y="52">主背景：教室场景</text>
+    <text class="small" x="30" y="82">核心交互页。玩家从这里进入学生/老师状态、窗外海底、日志和背包。</text>
+
+    <rect class="screen-bg" x="30" y="110" width="790" height="480"/>
+    <rect class="wall" x="46" y="126" width="758" height="235"/>
+    <rect class="floor" x="46" y="361" width="758" height="213"/>
+
+    <rect class="blackboard" x="98" y="152" width="300" height="108"/>
+    <text class="tiny" x="174" y="212" fill="#d9f2e2">今日课堂：60 秒内观察异常</text>
+
+    <rect class="window" x="610" y="145" width="138" height="126"/>
+    <line x1="679" y1="145" x2="679" y2="271" stroke="#5aa6cc" stroke-width="3"/>
+    <line x1="610" y1="208" x2="748" y2="208" stroke="#5aa6cc" stroke-width="3"/>
+    <text class="tiny" x="628" y="294">窗户 / 海面反光</text>
+
+    <rect class="desk" x="410" y="284" width="140" height="54"/>
+    <rect class="teacher-body" x="450" y="230" width="62" height="66"/>
+    <circle class="student-head" cx="481" cy="214" r="26"/>
+    <rect class="hotspot" x="420" y="198" width="122" height="140"/>
+    <rect class="hotspot-pill" x="435" y="344" width="92" height="30"/>
+    <text class="hotspot-label" x="457" y="365">T1 老师</text>
+
+    <g id="student-s1" transform="translate(110,360)">
+      <rect class="chair" x="16" y="38" width="72" height="50"/>
+      <rect class="student-body" x="28" y="0" width="48" height="60"/>
+      <circle class="student-head" cx="52" cy="-16" r="22"/>
+      <rect class="desk" x="0" y="66" width="104" height="50"/>
+      <rect class="hotspot" x="-12" y="-44" width="128" height="160"/>
+      <rect class="hotspot-pill" x="8" y="122" width="88" height="30"/>
+      <text class="hotspot-label" x="24" y="143">S1</text>
+    </g>
+
+    <g id="student-s2" transform="translate(285,380)">
+      <rect class="chair" x="16" y="38" width="72" height="50"/>
+      <rect class="student-body" x="28" y="0" width="48" height="60" fill="#6aa77a"/>
+      <circle class="student-head" cx="52" cy="-16" r="22"/>
+      <rect class="desk" x="0" y="66" width="104" height="50"/>
+      <rect class="hotspot" x="-12" y="-44" width="128" height="160"/>
+      <rect class="hotspot-pill" x="8" y="122" width="88" height="30"/>
+      <text class="hotspot-label" x="24" y="143">S2</text>
+    </g>
+
+    <g id="student-s3" transform="translate(470,390)">
+      <rect class="chair" x="16" y="38" width="72" height="50"/>
+      <rect class="student-body" x="28" y="0" width="48" height="60" fill="#d9816a"/>
+      <circle class="student-head" cx="52" cy="-16" r="22"/>
+      <rect class="desk" x="0" y="66" width="104" height="50"/>
+      <rect class="hotspot" x="-12" y="-44" width="128" height="160"/>
+      <rect class="hotspot-pill" x="8" y="122" width="88" height="30"/>
+      <text class="hotspot-label" x="24" y="143">S3</text>
+    </g>
+
+    <g id="student-s4" transform="translate(645,365)">
+      <rect class="chair" x="16" y="38" width="72" height="50"/>
+      <rect class="student-body" x="28" y="0" width="48" height="60" fill="#c28bdd"/>
+      <circle class="student-head" cx="52" cy="-16" r="22"/>
+      <rect class="desk" x="0" y="66" width="104" height="50"/>
+      <rect class="hotspot" x="-12" y="-44" width="128" height="160"/>
+      <rect class="hotspot-pill" x="8" y="122" width="88" height="30"/>
+      <text class="hotspot-label" x="24" y="143">S4</text>
+    </g>
+
+    <rect class="hotspot" x="600" y="135" width="158" height="146"/>
+    <rect class="hotspot-pill" x="626" y="104" width="106" height="30"/>
+    <text class="hotspot-label" x="648" y="125">W1 窗户</text>
+
+    <rect class="ui-icon" x="52" y="508" width="78" height="54"/>
+    <text class="section-title" x="76" y="543">记</text>
+    <rect class="hotspot" x="44" y="500" width="94" height="70"/>
+    <rect class="hotspot-pill" x="44" y="470" width="104" height="30"/>
+    <text class="hotspot-label" x="64" y="491">L1 日志</text>
+
+    <rect class="ui-icon" x="676" y="508" width="78" height="54"/>
+    <path d="M694 524 L736 524 L742 550 L688 550 Z" fill="#e5c36b" stroke="#a87e1e" stroke-width="2"/>
+    <rect class="hotspot" x="668" y="500" width="94" height="70"/>
+    <rect class="hotspot-pill" x="662" y="470" width="112" height="30"/>
+    <text class="hotspot-label" x="682" y="491">B1 背包</text>
+
+    <rect class="muted-box" x="30" y="605" width="790" height="28"/>
+    <text class="tiny" x="48" y="624">主背景入口：S1-S4 进入学生状态页；T1 进入老师状态页；W1 进入海底页；L1/B1 进入功能页。</text>
+  </g>
+
+  <g id="undersea-page" transform="translate(1530,130)">
+    <rect class="frame" x="0" y="0" width="770" height="300"/>
+    <text class="frame-title" x="28" y="52">海底页：点击窗户进入</text>
+    <rect class="screen-bg" x="28" y="82" width="410" height="180" fill="#dff7ff"/>
+    <path d="M40 210 C110 180,170 232,242 202 C315 172,366 215,428 192 L428 262 L40 262 Z" fill="#78c9e8" opacity="0.75"/>
+    <circle cx="140" cy="150" r="18" fill="#fff2a8" stroke="#d3a526" stroke-width="2"/>
+    <circle cx="218" cy="124" r="10" fill="#ffffff" opacity="0.75"/>
+    <circle cx="258" cy="154" r="8" fill="#ffffff" opacity="0.75"/>
+    <rect class="hotspot" x="42" y="96" width="372" height="150"/>
+    <text class="small" x="468" y="102">页面用途：</text>
+    <text class="tiny" x="468" y="130">展示窗外不合理的海底景象。</text>
+    <text class="tiny" x="468" y="156">可放隐藏线索、鱼群、漂浮物。</text>
+    <text class="tiny" x="468" y="182">返回按钮回到主背景。</text>
+    <rect class="asset" x="468" y="208" width="250" height="46"/>
+    <text class="tiny" x="488" y="237">资产：海水层、鱼影、异常物件</text>
+  </g>
+
+  <g id="journal-page" transform="translate(1530,500)">
+    <rect class="frame" x="0" y="0" width="770" height="380"/>
+    <text class="frame-title" x="28" y="52">日志页：四个版块</text>
+    <text class="small" x="28" y="80">从主背景 L1 进入，用于整理线索与进度。</text>
+    <rect class="page-panel" x="28" y="112" width="330" height="96"/>
+    <text class="section-title" x="54" y="150">01 今日记录</text>
+    <text class="tiny" x="54" y="178">当前回合观察、倒计时、已触发事件。</text>
+    <rect class="page-panel" x="392" y="112" width="330" height="96"/>
+    <text class="section-title" x="418" y="150">02 人物线索</text>
+    <text class="tiny" x="418" y="178">学生与老师状态变化、可疑点。</text>
+    <rect class="page-panel" x="28" y="232" width="330" height="96"/>
+    <text class="section-title" x="54" y="270">03 异常事件</text>
+    <text class="tiny" x="54" y="298">窗外海底、教室异响、道具变化。</text>
+    <rect class="page-panel" x="392" y="232" width="330" height="96"/>
+    <text class="section-title" x="418" y="270">04 收集档案</text>
+    <text class="tiny" x="418" y="298">图片、便签、物品说明与解锁条件。</text>
+  </g>
+
+  <g id="backpack-page" transform="translate(1530,950)">
+    <rect class="frame" x="0" y="0" width="770" height="300"/>
+    <text class="frame-title" x="28" y="52">背包页</text>
+    <text class="small" x="28" y="80">从主背景 B1 进入，展示已获得道具和说明。</text>
+    <rect class="page-panel" x="28" y="108" width="410" height="150"/>
+    <rect class="muted-box" x="52" y="132" width="64" height="64"/>
+    <rect class="muted-box" x="132" y="132" width="64" height="64"/>
+    <rect class="muted-box" x="212" y="132" width="64" height="64"/>
+    <rect class="muted-box" x="292" y="132" width="64" height="64"/>
+    <rect class="muted-box" x="52" y="212" width="64" height="28"/>
+    <rect class="muted-box" x="132" y="212" width="64" height="28"/>
+    <rect class="muted-box" x="212" y="212" width="64" height="28"/>
+    <rect class="muted-box" x="292" y="212" width="64" height="28"/>
+    <rect class="asset" x="468" y="108" width="250" height="150"/>
+    <text class="section-title" x="492" y="148">道具详情区</text>
+    <text class="tiny" x="492" y="178">名称 / 描述 / 来源 / 使用条件。</text>
+    <text class="tiny" x="492" y="208">建议保留空格，方便后续扩展。</text>
+  </g>
+
+  <g id="student-status-page" transform="translate(520,900)">
+    <rect class="frame" x="0" y="0" width="850" height="335"/>
+    <text class="frame-title" x="30" y="52">学生状态页：书桌</text>
+    <text class="small" x="30" y="80">点击 S1-S4 进入。显示共用状态、复习进度和近几次考试成绩。</text>
+    <rect class="screen-bg" x="30" y="108" width="385" height="180"/>
+    <rect class="desk" x="90" y="205" width="250" height="54"/>
+    <text class="tiny" x="90" y="142">复习进度状态条</text>
+    <rect class="muted-box" x="90" y="154" width="250" height="20"/>
+    <rect x="94" y="158" width="150" height="12" fill="#6aa77a" rx="6"/>
+    <text class="tiny" x="90" y="194">近几次考试成绩</text>
+    <rect class="muted-box" x="90" y="204" width="70" height="28"/>
+    <text class="tiny" x="103" y="223">最近1</text>
+    <rect class="muted-box" x="178" y="204" width="70" height="28"/>
+    <text class="tiny" x="191" y="223">最近2</text>
+    <rect class="muted-box" x="266" y="204" width="70" height="28"/>
+    <text class="tiny" x="279" y="223">最近3</text>
+    <rect class="hotspot" x="72" y="126" width="286" height="140"/>
+    <rect class="page-panel" x="452" y="108" width="348" height="180"/>
+    <text class="section-title" x="480" y="145">共用状态</text>
+    <rect class="muted-box" x="480" y="164" width="70" height="32"/>
+    <text class="tiny" x="502" y="185">饥饿</text>
+    <rect class="muted-box" x="560" y="164" width="70" height="32"/>
+    <text class="tiny" x="582" y="185">口渴</text>
+    <rect class="muted-box" x="640" y="164" width="70" height="32"/>
+    <text class="tiny" x="662" y="185">生病</text>
+    <rect class="muted-box" x="720" y="164" width="60" height="32"/>
+    <text class="tiny" x="739" y="185">mad</text>
+    <text class="tiny" x="480" y="230">书桌界面仅展示复习进度状态条和近几次考试成绩。</text>
+    <rect class="hotspot-pill" x="30" y="298" width="340" height="28"/>
+    <text class="hotspot-label" x="48" y="318">S1/S2/S3/S4：学生角色状态模板</text>
+  </g>
+
+  <g id="teacher-status-page" transform="translate(520,1310)">
+    <rect class="frame" x="0" y="0" width="850" height="300"/>
+    <text class="frame-title" x="30" y="52">老师状态页：讲台</text>
+    <text class="small" x="30" y="80">点击 T1 进入。显示共用状态和讲台交互按钮。</text>
+    <rect class="screen-bg" x="30" y="108" width="385" height="150"/>
+    <rect class="desk" x="100" y="190" width="230" height="46"/>
+    <rect class="teacher-body" x="178" y="125" width="76" height="72"/>
+    <circle class="student-head" cx="216" cy="106" r="25"/>
+    <rect class="hotspot" x="144" y="78" width="150" height="158"/>
+    <rect class="page-panel" x="452" y="108" width="348" height="174"/>
+    <text class="section-title" x="480" y="145">共用状态</text>
+    <rect class="muted-box" x="480" y="158" width="70" height="28"/>
+    <text class="tiny" x="502" y="177">饥饿</text>
+    <rect class="muted-box" x="560" y="158" width="70" height="28"/>
+    <text class="tiny" x="582" y="177">口渴</text>
+    <rect class="muted-box" x="640" y="158" width="70" height="28"/>
+    <text class="tiny" x="662" y="177">生病</text>
+    <rect class="muted-box" x="720" y="158" width="60" height="28"/>
+    <text class="tiny" x="739" y="177">mad</text>
+    <text class="section-title" x="480" y="213">讲台交互按钮</text>
+    <rect class="muted-box" x="480" y="225" width="96" height="34"/>
+    <text class="tiny" x="487" y="247">复习资料分配</text>
+    <rect class="muted-box" x="592" y="225" width="84" height="34"/>
+    <text class="tiny" x="610" y="247">单独上课</text>
+    <rect class="muted-box" x="692" y="225" width="96" height="34"/>
+    <text class="tiny" x="699" y="247">班级总体成绩</text>
+  </g>
+
+  <g id="hotspot-index" transform="translate(1530,1320)">
+    <rect class="frame" x="0" y="0" width="770" height="290"/>
+    <text class="frame-title" x="28" y="52">热区与跳转清单</text>
+    <text class="note" x="32" y="94">共用状态：老师和学生都包含饥饿、口渴、生病、mad。</text>
+    <text class="note" x="32" y="128">S1-S4：点击四名学生，进入学生状态页；书桌展示复习进度和近几次考试成绩。</text>
+    <text class="note" x="32" y="162">T1：点击老师，进入老师状态页；讲台包含复习资料分配、单独上课、班级总体成绩。</text>
+    <text class="note" x="32" y="196">W1：点击窗户，进入海底页；L1 进入日志页；B1 进入背包页。</text>
+    <text class="note" x="32" y="230">目录：开始游戏进入主背景；存档保存进度；读取存档恢复已保存进度。</text>
+    <text class="note" x="32" y="264">加载页面：需要绘制，用于开始游戏和页面切换时的过渡。</text>
+  </g>
+
+  <path class="arrow" d="M440 390 C470 390,488 390,520 390" marker-end="url(#arrowhead)"/>
+  <text class="arrow-label" x="450" y="370">开始游戏</text>
+
+  <path class="arrow" d="M1370 300 C1438 260,1462 250,1530 250" marker-end="url(#arrowhead)"/>
+  <text class="arrow-label" x="1390" y="246">W1 窗户</text>
+
+  <path class="arrow" d="M1370 498 C1440 520,1464 580,1530 650" marker-end="url(#arrowhead)"/>
+  <text class="arrow-label" x="1400" y="548">L1 日志</text>
+
+  <path class="arrow" d="M1370 650 C1440 744,1462 940,1530 1100" marker-end="url(#arrowhead)"/>
+  <text class="arrow-label" x="1396" y="804">B1 背包</text>
+
+  <path class="arrow" d="M875 810 C875 842,875 864,875 900" marker-end="url(#arrowhead)"/>
+  <text class="arrow-label" x="895" y="855">S1-S4 学生</text>
+
+  <path class="arrow" d="M960 810 C1020 1010,960 1198,875 1310" marker-end="url(#arrowhead)"/>
+  <text class="arrow-label" x="994" y="1068">T1 老师</text>
+
+  <path class="arrow" d="M1530 275 C1485 310,1430 340,1370 395" marker-end="url(#arrowhead)" opacity="0.45"/>
+  <path class="arrow" d="M1530 690 C1460 660,1410 590,1370 535" marker-end="url(#arrowhead)" opacity="0.45"/>
+  <path class="arrow" d="M1530 1090 C1460 980,1400 760,1370 666" marker-end="url(#arrowhead)" opacity="0.45"/>
+  <path class="arrow" d="M875 900 C838 865,802 840,760 810" marker-end="url(#arrowhead)" opacity="0.45"/>
+  <path class="arrow" d="M875 1310 C830 1190,792 1010,812 810" marker-end="url(#arrowhead)" opacity="0.45"/>
+  <text class="tiny" x="1070" y="852" fill="#3867d6">淡蓝回流线：二级页返回主背景</text>
+</svg>

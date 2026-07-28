@@ -18,10 +18,9 @@ export type EventCategory =
   | "CHARACTER"
   | "ENDING";
 
-export type EndingKey =
-  | "vacation"
-  | "cancelExam"
-  | "petTakeover";
+export type EndingKey = string;
+
+export const FIXED_ENDING_KEYS = ["vacation", "cancelExam", "petTakeover"] as const;
 
 export type LlmMode = "disabled" | "enabled";
 export type LoadoutStatus = "pending" | "ready" | "failed" | "disabled";
@@ -154,7 +153,24 @@ export type LlmGeneratedEvent = {
     arcId?: string;
     arcTheme?: string;
     totalEventsInArc?: number;
+    endingKey?: EndingKey;
   };
+};
+
+export type EndingLine = {
+  endingKey: EndingKey;
+  name: string;
+  theme: string;
+  isFixed: boolean;
+};
+
+export type PoolEventSlot = {
+  id: string;
+  endingKey: EndingKey;
+  stage: 1 | 2 | 3 | 99;
+  generated: boolean;
+  event: LlmGeneratedEvent | null;
+  minDay: number;
 };
 
 export type DayEventDebug = {
@@ -236,6 +252,9 @@ export type GameState = {
   currentEvent: ActiveEvent | null;
   currentEnding: string | null;
   narrativeChain: NarrativeChain;
+  endingLines: EndingLine[];
+  endingEventSlots: PoolEventSlot[];
+  daysSinceLastPoolEvent: number;
   dayContentLoading: boolean;
   dayEventDebug: DayEventDebug;
   ui: {

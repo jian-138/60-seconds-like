@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DeepSea.Data;
+using DeepSea.Engine;
 using DeepSea.Types;
 
 namespace DeepSea.Autoload;
@@ -8,7 +9,16 @@ public partial class LLMService
 {
     private List<ChatMessage> BuildDayEventMessages(GameStateData state, NarrativeChain? chainContext, bool compact)
     {
-        var inventory = state.Inventory.Items.Where(i => i.Owned).Select(i => i.Name).Take(compact ? 4 : 8).ToList();
+        var inventory = GameEngine.GetInventoryItems(state).Take(compact ? 4 : 8).ToList();
+        var resourcePickItemCandidates = GameEngine.GetResourcePickItemCandidates(state).Take(3).Select(i => i.Name).ToList();
+        var specialItemCandidates = GameEngine.GetSpecialItemCandidates(state).Take(4).Select(i => i.Name).ToList();
+        var inventoryRewardCandidates = GameEngine.GetInventoryRewardCandidates(state).Take(4).Select(i => i.Name).ToList();
+        var forceEndingEvent = GameEngine.ShouldForceEndingEvent(state);
+        var forceStoryHook = !forceEndingEvent && GameEngine.ShouldForceStoryHook(state);
+        var endingFocusKey = GameEngine.PickEndingFocusKey(state);
+        var endingFocusLine = string.IsNullOrWhiteSpace(endingFocusKey)
+            ? null
+            : state.EndingLines.FirstOrDefault(e => e.Key == endingFocusKey);
         var homeCharacters = state.Characters
             .Where(c => c.State == CharacterLocation.Home || c.State == CharacterLocation.Mad)
             .Select(c => new
@@ -16,6 +26,10 @@ public partial class LLMService
                 c.Id,
                 c.Name,
                 c.Title,
+                c.Quote,
+                c.Ability,
+                role = c.RoleType.ToString(),
+                teacherType = c.TeacherType?.ToString(),
                 c.Health,
                 c.Hunger,
                 c.Thirst,
@@ -28,6 +42,28 @@ public partial class LLMService
         {
             day = state.Day,
             resources = new { food = state.Resources.Food, water = state.Resources.Water, medkit = state.Resources.Medkit },
+            event_intent = new
+            {
+                category = forceEndingEvent
+                    ? "ENDING"
+                    : state.DayEventDebug.EventVariant == "SEA_MONSTER" ? "DANGER" : null,
+                variant = state.DayEventDebug.EventVariant,
+                interactionType = forceEndingEvent && resourcePickItemCandidates.Count > 0
+                    ? "RESOURCE_PICK"
+                    : state.DayEventDebug.EventVariant == "SEA_MONSTER" ? "SELECT" : null,
+                mustIncludeStoryHook = forceStoryHook,
+                mustProgressEnding = forceEndingEvent,
+                endingFocus = endingFocusLine is null ? null : new
+                {
+                    endingFocusLine.Key,
+                    endingFocusLine.Name,
+                    endingFocusLine.Theme,
+                    progress = state.Endings.TryGetValue(endingFocusLine.Key, out var fp) ? fp : 0,
+                },
+                resourcePickItemCandidates,
+                specialItemCandidates,
+                inventoryRewardCandidates,
+            },
             endingLines = state.EndingLines.Select(e => new
             {
                 e.Key,
@@ -43,6 +79,22 @@ public partial class LLMService
                 characterId = state.Expedition.CharacterId,
                 returnDay = state.Expedition.ReturnDay,
             },
+            expeditionPrepared = state.ExpeditionPrepared,
+            study = state.SelectedTeacherType is null ? null : new
+            {
+                teacherType = state.SelectedTeacherType.ToString(),
+                summary = GameEngine.BuildStudySummaryLines(state).ToList(),
+                pendingExam = state.PendingExamResult is null ? null : new
+                {
+                    state.PendingExamResult.Day,
+                    state.PendingExamResult.IsJoint,
+                    state.PendingExamResult.TargetScore,
+                    state.PendingExamResult.ClassAverage,
+                    state.PendingExamResult.ExileRequired,
+                    state.PendingExamResult.Reward,
+                },
+                pendingExileRequired = state.PendingExileRequired,
+            },
             chain = chainContext is null ? null : new
             {
                 chainContext.ArcId,
@@ -55,6 +107,7 @@ public partial class LLMService
                 title = "中文标题，60字以内",
                 description = "中文事件描述，400字以内",
                 category = "HYGIENE | TRADE | MAP_RELATED | PET | DANGER | CHARACTER | ENDING",
+                variant = "TRADE_NORMAL | TRADE_RELIEF_ROBBERY | TRADE_MYSTERY_MERCHANT | SEA_MONSTER（可选）",
                 interactionType = "NONE | YES_NO | SELECT | RESOURCE_PICK",
                 tags = new[] { "中文短标签" },
                 choices = new[]
@@ -65,8 +118,10 @@ public partial class LLMService
                         label = "中文按钮文本",
                         result = "中文结果描述",
                         requiredItem = "可选：已有道具中文名",
-                        consumesResource = "optional: food | water | medkit",
+                        consumesResource = "optional: food | water | medkit | trade_item",
                         resourceDelta = new { food = 0, water = 0 },
+                        inventoryAdd = new[] { "可选：event_intent.inventoryRewardCandidates 中的物资名" },
+                        inventoryRemove = new[] { "可选：event_intent.resourcePickItemCandidates 或 inventory 中的物资名" },
                         endingDelta = state.EndingLines.ToDictionary(e => e.Key, _ => 0),
                     },
                 },
@@ -77,9 +132,22 @@ public partial class LLMService
                 "JSON key 保持英文；title、description、tags、label、result 等玩家可见文本必须是中文。",
                 "NONE 必须 exactly 1 choice。",
                 "YES_NO 必须 exactly 2 choices。",
-                "RESOURCE_PICK 必须 exactly 3 choices，consumesResource 分别为 food、water、medkit。",
+                "RESOURCE_PICK 必须 exactly 3 choices；若 event_intent.resourcePickItemCandidates 非空，优先围绕这些本局物资写 choices，并把物资名放入 requiredItem 或 inventoryRemove。",
+                "RESOURCE_PICK 同一事件内不要混合 Food/Water 和随机物资；如果不用随机物资，才使用 food、water、medkit。",
                 "SELECT 可以有 2 到 4 个 choices。",
-                "不要发明新的资源 key。",
+                "TRADE 事件必须使用 variant：TRADE_NORMAL、TRADE_RELIEF_ROBBERY 或 TRADE_MYSTERY_MERCHANT；不输出其他交易子类型。",
+                "TRADE_NORMAL 是一个特殊物资换食物、饮水或另一个特殊物资；本地规则会重写具体数量和候选物资。",
+                "TRADE_RELIEF_ROBBERY 只描述劫富济贫；资源多于阈值时本地扣除，资源不足时本地补发，不能由你直接决定数值。",
+                "TRADE_MYSTERY_MERCHANT 只描述神秘商人提出未知物资交换；成功率和结果由本地概率结算。",
+                "如果 event_intent.variant 为 SEA_MONSTER，category 必须为 DANGER，描述海怪袭击；解除危机所需的特殊物资如何发挥作用由你生成，但具体可用物资由本地 choices 注入。",
+                "SEA_MONSTER 不得输出普通资源、医疗箱或不存在的物资作为解决手段。",
+                "如果角色需要变异身份，使用 characters 中 IsMutated 为 true 的真实角色；不要凭空制造变异角色。",
+                "不要发明新的资源 key，也不要发明库存中不存在的消耗物资。",
+                "如果 event_intent.mustProgressEnding 为 true，category 必须为 ENDING，并至少一个 choice 的 endingDelta 推进 event_intent.endingFocus.key。",
+                "如果 event_intent.mustIncludeStoryHook 为 true，事件必须自然提到 event_intent.endingFocus 的故事线线索，并轻量推进对应 endingDelta。",
+                "inventoryAdd 只能使用 event_intent.inventoryRewardCandidates 里的物资名；没有候选时不要奖励随机物资。",
+                "学习、考试、禁探索、放逐、探索加成等数值全部由本地规则结算；你只能根据 study 摘要润色叙事。",
+                "事件应优先使用 characters 中的真实姓名、身份、台词和能力来组织叙事；不要把角色写成占位符。",
                 "endingDelta 只能使用 payload.endingLines 中列出的 key；不要输出 vacation、cancelExam、transfer、detention 等旧固定结局 key。",
                 $"ENDING 或推进 endingDelta 的事件必须满足主题要求：{GameBalance.EndingThemeRequirement}。示例：{GameBalance.EndingThemeExamples}。",
                 "风格：深海高中、抽象黑色幽默，但底层有明确生存压力。",
@@ -143,7 +211,23 @@ public partial class LLMService
     {
         var characters = state.Characters
             .Where(c => c.State != CharacterLocation.Dead)
-            .Select(c => new { c.Id, c.Name, c.Title, c.Health, c.Hunger, c.Thirst, c.Mood, c.Sick, state = c.State.ToString() });
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.Title,
+                c.Quote,
+                c.Ability,
+                role = c.RoleType.ToString(),
+                teacherType = c.TeacherType?.ToString(),
+                c.Health,
+                c.Hunger,
+                c.Thirst,
+                c.Mood,
+                c.Sick,
+                c.IsMutated,
+                state = c.State.ToString(),
+            });
 
         return new List<ChatMessage>
         {
@@ -160,6 +244,12 @@ public partial class LLMService
                 triggerChain,
                 resources = new { food = state.Resources.Food, water = state.Resources.Water, medkit = state.Resources.Medkit },
                 characters,
+                study = state.SelectedTeacherType is null ? null : new
+                {
+                    teacherType = state.SelectedTeacherType.ToString(),
+                    summary = GameEngine.BuildStudySummaryLines(state).ToList(),
+                    pendingExileRequired = state.PendingExileRequired,
+                },
                 required_schema = new
                 {
                     passed = true,

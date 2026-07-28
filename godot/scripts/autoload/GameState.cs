@@ -42,6 +42,14 @@ public partial class GameState : Node
         _save = GetNode<SaveManager?>("/root/SaveManager");
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest)
+        {
+            Persist();
+        }
+    }
+
     public void SetScreen(string screen)
     {
         CurrentScreen = screen;
@@ -113,9 +121,20 @@ public partial class GameState : Node
         EmitSignal(SignalName.StateChanged);
     }
 
-    private void Persist()
+    public bool SaveCurrentGame()
     {
-        if (Game is not null) _save?.SaveGame(Game);
+        return Persist();
+    }
+
+    private bool Persist()
+    {
+        if (Game is null || _save is null) return false;
+        var success = _save.SaveGame(Game);
+        if (!success)
+        {
+            GD.PrintErr($"[GameState] save failed: {_save.LastSaveError}");
+        }
+        return success;
     }
 
     // === Debug helpers ===

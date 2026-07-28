@@ -85,17 +85,18 @@ public partial class LLMService : Node
     {
         EnsureConfigured();
 
-        for (var attempt = 1; attempt <= 2; attempt++)
+        const int maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
             try
             {
                 var compact = attempt > 1;
                 var payload = await RequestJsonOrThrowAsync(
                     BuildLoadoutMessages(compact),
-                    timeoutMs: compact ? 25_000 : 28_000,
+                    timeoutMs: compact ? 30_000 : 28_000,
                     temperature: compact ? 0.05 : 0.18,
-                    maxTokens: compact ? 900 : 1200,
-                    forceJsonObject: true);
+                    maxTokens: compact ? 1300 : 1500,
+                    forceJsonObject: attempt == 1);
 
                 var (rawItems, items, pet, endingLines) = NormalizeInitialLoadout(payload);
 
@@ -110,12 +111,14 @@ public partial class LLMService : Node
             catch (LlmGenerationException ex)
             {
                 GD.PrintErr($"[LLM] 第 {attempt} 次物资生成失败: {ex.Message}");
-                if (attempt >= 2) throw;
+                if (attempt >= maxAttempts) throw;
             }
+
+            await Task.Delay(750 * attempt);
         }
 
         throw new LlmGenerationException("initial_loadout_items_invalid",
-            $"两次尝试后仍无法生成 {GameBalance.InitialOwnedItemMin} 个有效物资，请检查 LLM 输出");
+            $"{maxAttempts} 次尝试后仍无法生成 {GameBalance.InitialOwnedItemMin} 个有效物资，请检查 LLM 输出");
     }
 
     public async Task<(ActiveEvent Event, DayEventDebug Debug)> GenerateDayEvent(GameStateData state, NarrativeChain? chainContext = null)

@@ -1,6 +1,6 @@
 import { BrainCircuit, BriefcaseBusiness, HeartPulse, RadioTower, ShieldAlert, Soup, Waves } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getCharacterConditionText } from "@/lib/gameEngine";
+import { getCharacterConditionText } from "@/lib/engine";
 import type { CharacterState, EventChoice, GameState } from "@/types/game";
 
 const resourceCards = [

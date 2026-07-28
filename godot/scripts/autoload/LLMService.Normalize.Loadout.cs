@@ -91,7 +91,7 @@ public partial class LLMService
         var petName = NormalizeItemName(CoerceTextValue(GetElement(petElement, "name")) ?? "深海鹦鹉");
         var petDescription = CoerceTextValue(GetElement(petElement, "description")) ?? "一只不肯上课但会盯着广播灯发呆的深海宠物。";
         var petId = NormalizePetId(CoerceTextValue(GetElement(petElement, "id")) ?? petName);
-        return new PetState { Id = petId, Name = petName, Description = petDescription, Adopted = false, Progress = 0 };
+        return new PetState { Id = petId, Name = petName, Description = petDescription, Adopted = false, Lost = false, Progress = 0 };
     }
 
     private static JsonElement UnwrapLoadoutPayload(JsonElement payload)

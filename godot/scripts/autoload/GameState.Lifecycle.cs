@@ -17,21 +17,24 @@ public partial class GameState
         try
         {
             if (_llm is null) throw new InvalidOperationException("LLMService is not available.");
-            var loadoutTask = _llm.GenerateInitialLoadout();
-            var eventTask = GenerateDayEvent(baseGame);
-            await Task.WhenAll(loadoutTask, eventTask);
-
-            var (items, pet, endingLines) = loadoutTask.Result;
+            var (items, pet, endingLines) = await _llm.GenerateInitialLoadout();
             ApplyLoadout(baseGame, items, pet, endingLines);
 
-            var (dayEvent, debug) = eventTask.Result;
-            PendingDayEvent = dayEvent;
+            PendingDayEvent = null;
             PendingDayEventConsumed = false;
 
             var readyGame = GameEngine.CloneState(baseGame);
             readyGame.DayContentLoading = false;
-            readyGame.DayContentStatus = DayContentStatus.Success;
-            readyGame.DayEventDebug = debug;
+            readyGame.DayContentStatus = DayContentStatus.Idle;
+            readyGame.DayEventDebug = new DayEventDebug
+            {
+                Source = "local",
+                Status = "day1_fixed_intro",
+                Attempts = 0,
+                LastRequestedDay = baseGame.Day,
+                EventTitle = "Day 1 固定开场事件",
+                InteractionType = "NONE",
+            };
             Game = readyGame;
             Persist();
             SetScreen("main");
@@ -60,7 +63,6 @@ public partial class GameState
         if (reason == "day_transition")
         {
             if (Game is null) return;
-            SetScreen("main");
             RetryDayEventPrefetch();
             return;
         }
@@ -77,14 +79,31 @@ public partial class GameState
         }
     }
 
-    public void LoadFromSave()
+    public async void LoadFromSave()
     {
+        StartLoading("load_save");
         var saved = _save?.LoadGame();
-        if (saved is null) return;
+        if (saved is null)
+        {
+            SetLoadingError(
+                "读取存档失败",
+                _save?.LastLoadError ?? "没有找到可用存档。",
+                "存档没有被删除。请检查备份文件或回到封面重置后重新开始。");
+            return;
+        }
 
         Game = saved;
         PendingDayEvent = null;
         PendingDayEventConsumed = false;
+
+        if (saved.SelectedTeacherType is null)
+        {
+            saved.Phase = GamePhase.TeacherSelect;
+            saved.Ui.ActiveOverlay = GameOverlay.TeacherSelect;
+            SetScreen("main");
+            Persist();
+            return;
+        }
 
         if (saved.Phase == GamePhase.GameOver ||
             (saved.Phase == GamePhase.Event && saved.CurrentEvent is not null))
@@ -93,16 +112,7 @@ public partial class GameState
             return;
         }
 
-        SetScreen("main");
-        if (saved.Phase == GamePhase.Event)
-        {
-            if (!EnterEventPhase()) return;
-        }
-        else
-        {
-            StartDayEventPrefetch(saved);
-        }
-        Persist();
+        await PrepareNextDayAndEnterAsync(saved);
     }
 
     public void Restart()

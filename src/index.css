@@ -23,7 +23,7 @@
   }
 
   body {
-    @apply min-h-screen bg-[#04070c] text-zinc-100;
+    @apply min-h-screen bg-[#04070c] text-zinc-100 overflow-x-hidden;
     background-image:
       radial-gradient(circle at 15% 15%, rgba(61, 237, 255, 0.08), transparent 0 25%),
       linear-gradient(180deg, rgba(3, 10, 15, 0.96), rgba(4, 6, 10, 1));

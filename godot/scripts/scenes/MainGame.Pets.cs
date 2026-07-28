@@ -14,7 +14,7 @@ public partial class MainGame
         for (var i = 0; i < labels.Count && i < game.Pets.Count; i++)
         {
             var p = game.Pets[i];
-            labels[i].Text = p.Adopted ? $"{p.Name} ✓" : $"{p.Name} {p.Progress}%";
+            labels[i].Text = p.Lost ? $"{p.Name} 已失去" : p.Adopted ? $"{p.Name} ✓" : $"{p.Name} {p.Progress}%";
         }
     }
 
