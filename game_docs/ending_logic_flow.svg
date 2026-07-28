@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1500" viewBox="0 0 2200 1500">
+  <defs>
+    <style>
+      .canvas { fill: #f6f8fc; }
+      .title { font: 700 46px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #20263a; }
+      .subtitle { font: 400 20px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #657086; }
+      .box { fill: #ffffff; stroke: #b8c2d8; stroke-width: 3; rx: 20; }
+      .start { fill: #eaf7ff; stroke: #4f9fcb; stroke-width: 3; rx: 26; }
+      .ending { fill: #fff1f1; stroke: #e35d5d; stroke-width: 3; rx: 22; }
+      .pet { fill: #fff8dc; stroke: #d6a73a; stroke-width: 3; rx: 22; }
+      .story { fill: #eff8ef; stroke: #67a96b; stroke-width: 3; rx: 22; }
+      .continue { fill: #f0f3fa; stroke: #9ca8bf; stroke-width: 3; rx: 22; }
+      .note { fill: #ffffff; stroke: #d7dfec; stroke-width: 2; rx: 16; }
+      .diamond { fill: #ffffff; stroke: #3867d6; stroke-width: 3; }
+      .small-diamond { fill: #ffffff; stroke: #d6a73a; stroke-width: 3; }
+      .label { font: 700 24px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #252d40; }
+      .body { font: 400 18px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #3e4659; }
+      .small { font: 400 15px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #5f687c; }
+      .tiny { font: 400 13px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #5f687c; }
+      .arrow { fill: none; stroke: #3867d6; stroke-width: 4; }
+      .death-arrow { fill: none; stroke: #d44b4b; stroke-width: 4; }
+      .pet-arrow { fill: none; stroke: #c49120; stroke-width: 4; }
+      .story-arrow { fill: none; stroke: #4e9b55; stroke-width: 4; }
+      .route-label { font: 700 17px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #3867d6; }
+      .death-label { font: 700 17px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #d44b4b; }
+      .pet-label { font: 700 17px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #a57312; }
+      .story-label { font: 700 17px "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif; fill: #4e9b55; }
+      .mono { font: 600 16px Consolas, "Microsoft YaHei", monospace; fill: #364153; }
+    </style>
+    <marker id="arrow-blue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#3867d6"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#d44b4b"/>
+    </marker>
+    <marker id="arrow-gold" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#c49120"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#4e9b55"/>
+    </marker>
+  </defs>
+
+  <rect class="canvas" width="2200" height="1500"/>
+  <text class="title" x="80" y="82">结局判定逻辑流程图</text>
+  <text class="subtitle" x="82" y="118">新增约束：全员死亡结局、宠物结局使用固定条件；其他结局继续沿用 4 个前置 ending event 的原条件。</text>
+
+  <g id="priority" transform="translate(1490,58)">
+    <rect class="note" x="0" y="0" width="610" height="116"/>
+    <text class="label" x="28" y="42">判定优先级</text>
+    <text class="body" x="28" y="74">1. 全员死亡  2. 宠物结局  3. 其他随机故事线结局</text>
+    <text class="small" x="28" y="100">同一次结算最多触发一个结局；触发后进入结局页。</text>
+  </g>
+
+  <g id="start" transform="translate(760,170)">
+    <rect class="start" x="0" y="0" width="680" height="112"/>
+    <text class="label" x="180" y="44">结局判定入口</text>
+    <text class="body" x="70" y="78">每日结算后 / 角色状态变化后 / Food、Water 变化后执行</text>
+  </g>
+
+  <path class="arrow" d="M1100 282 L1100 352" marker-end="url(#arrow-blue)"/>
+
+  <g id="all-dead-decision" transform="translate(850,350)">
+    <polygon class="diamond" points="250,0 500,105 250,210 0,105"/>
+    <text class="label" x="150" y="96">是否全员死亡？</text>
+    <text class="small" x="158" y="126">所有可操作角色均为 dead</text>
+  </g>
+
+  <path class="death-arrow" d="M1350 455 C1480 455 1530 360 1665 360" marker-end="url(#arrow-red)"/>
+  <text class="death-label" x="1450" y="424">是</text>
+  <g id="all-dead-ending" transform="translate(1665,296)">
+    <rect class="ending" x="0" y="0" width="380" height="128"/>
+    <text class="label" x="82" y="48">全员死亡结局</text>
+    <text class="body" x="48" y="82">达成条件：全员死亡</text>
+    <text class="small" x="48" y="108">立即触发，不走 ending event。</text>
+  </g>
+
+  <path class="arrow" d="M1100 560 L1100 640" marker-end="url(#arrow-blue)"/>
+  <text class="route-label" x="1122" y="604">否</text>
+
+  <g id="pet-unlocked" transform="translate(850,640)">
+    <polygon class="small-diamond" points="250,0 500,105 250,210 0,105"/>
+    <text class="label" x="124" y="96">是否已解锁随机宠物？</text>
+    <text class="small" x="160" y="126">仅检查本局随机宠物</text>
+  </g>
+
+  <path class="pet-arrow" d="M1100 850 L1100 930" marker-end="url(#arrow-gold)"/>
+  <text class="pet-label" x="1122" y="894">是</text>
+
+  <g id="resource-check" transform="translate(850,930)">
+    <polygon class="small-diamond" points="250,0 500,105 250,210 0,105"/>
+    <text class="label" x="116" y="96">Food 与 Water 是否均 &gt; 7？</text>
+    <text class="small" x="156" y="126">按罐数判断，必须同时满足</text>
+  </g>
+
+  <path class="pet-arrow" d="M1100 1140 L1100 1218" marker-end="url(#arrow-gold)"/>
+  <text class="pet-label" x="1122" y="1184">是</text>
+
+  <g id="pet-counter" transform="translate(760,1218)">
+    <rect class="pet" x="0" y="0" width="680" height="98"/>
+    <text class="label" x="158" y="42">宠物资源维持计数 +1 天</text>
+    <text class="body" x="122" y="72">Food &gt; 7 且 Water &gt; 7 连续保持，累计到 5 天</text>
+  </g>
+
+  <path class="pet-arrow" d="M1440 1266 C1525 1266 1568 1190 1648 1190" marker-end="url(#arrow-gold)"/>
+  <g id="five-days" transform="translate(1648,1086)">
+    <polygon class="small-diamond" points="190,0 380,104 190,208 0,104"/>
+    <text class="label" x="86" y="96">是否 ≥ 5 天？</text>
+    <text class="small" x="78" y="126">连续维持天数</text>
+  </g>
+
+  <path class="pet-arrow" d="M2028 1190 L2078 1190 L2078 1008 L1990 1008" marker-end="url(#arrow-gold)"/>
+  <text class="pet-label" x="2040" y="1160">是</text>
+  <g id="pet-ending" transform="translate(1610,900)">
+    <rect class="pet" x="0" y="0" width="420" height="108"/>
+    <text class="label" x="100" y="43">宠物结局</text>
+    <text class="body" x="48" y="76">已解锁随机宠物 + 双资源超过 7 罐保持 5 天</text>
+  </g>
+
+  <path class="arrow" d="M850 745 C640 745 585 854 585 1006" marker-end="url(#arrow-blue)"/>
+  <text class="route-label" x="638" y="760">否</text>
+
+  <path class="arrow" d="M850 1035 C705 1035 640 1030 585 1030" marker-end="url(#arrow-blue)"/>
+  <text class="route-label" x="724" y="1012">否</text>
+
+  <g id="reset-counter" transform="translate(170,940)">
+    <rect class="continue" x="0" y="0" width="415" height="132"/>
+    <text class="label" x="68" y="46">宠物计数不达成</text>
+    <text class="body" x="38" y="80">未解锁随机宠物，或 Food/Water 条件不足</text>
+    <text class="small" x="38" y="106">资源不足时连续维持天数清零。</text>
+  </g>
+
+  <path class="arrow" d="M585 1072 L585 1160" marker-end="url(#arrow-blue)"/>
+
+  <path class="arrow" d="M1838 1294 C1698 1390 940 1390 710 1260" marker-end="url(#arrow-blue)"/>
+  <text class="route-label" x="1630" y="1360">否，未满 5 天</text>
+
+  <g id="story-check" transform="translate(170,1160)">
+    <polygon class="diamond" points="415,0 830,128 415,256 0,128"/>
+    <text class="label" x="156" y="112">是否有其他结局完成 4 个前置事件？</text>
+    <text class="small" x="180" y="145">story_1 ~ story_4 各自统计 completed_ending_events</text>
+  </g>
+
+  <path class="story-arrow" d="M1000 1288 C1148 1288 1215 1350 1360 1350" marker-end="url(#arrow-green)"/>
+  <text class="story-label" x="1120" y="1265">是</text>
+  <g id="story-ending" transform="translate(1360,1288)">
+    <rect class="story" x="0" y="0" width="470" height="116"/>
+    <text class="label" x="84" y="46">触发对应随机故事线结局</text>
+    <text class="body" x="54" y="78">其他结局依然使用原条件：完成 4 个 ending event</text>
+    <text class="small" x="54" y="102">多个同时满足时，沿用原有选择/优先级规则。</text>
+  </g>
+
+  <path class="arrow" d="M585 1416 L585 1462 L1140 1462" marker-end="url(#arrow-blue)"/>
+  <text class="route-label" x="616" y="1448">否</text>
+  <g id="continue-game" transform="translate(1140,1408)">
+    <rect class="continue" x="0" y="0" width="420" height="80"/>
+    <text class="label" x="130" y="48">未达成结局，继续游戏</text>
+  </g>
+
+  <g id="implementation-notes" transform="translate(80,190)">
+    <rect class="note" x="0" y="0" width="540" height="248"/>
+    <text class="label" x="28" y="44">实现备注</text>
+    <text class="body" x="28" y="82">本地规则层负责最终触发权。</text>
+    <text class="body" x="28" y="116">LLM 只能生成中文文案和语义包装。</text>
+    <text class="body" x="28" y="150">宠物结局不消耗 ending event。</text>
+    <text class="body" x="28" y="184">其他随机故事线不改条件。</text>
+    <text class="mono" x="28" y="220">if allDead → all_dead</text>
+  </g>
+
+  <g id="event-notes" transform="translate(80,488)">
+    <rect class="note" x="0" y="0" width="540" height="212"/>
+    <text class="label" x="28" y="44">ending event 规则</text>
+    <text class="body" x="28" y="82">Day 11+ 的 ENDING 分类用于推进随机故事线。</text>
+    <text class="body" x="28" y="116">每条随机故事线需要 4 个对应前置事件。</text>
+    <text class="body" x="28" y="150">完成第 4 个前置事件后，进入对应结局。</text>
+    <text class="small" x="28" y="184">全员死亡和宠物结局是固定结局，不走这条计数。</text>
+  </g>
+</svg>

@@ -12,12 +12,33 @@
     "foodMax": 5,
     "waterMin": 0,
     "waterMax": 3,
-    "tiezhuFoodBonus": 1,
-    "tiezhuWaterBonus": 1
+    "maTengBonusChance": 0.5,
+    "maTengRewardMultiplier": 1.5
+  },
+  "trade": {
+    "rewardMin": 2,
+    "rewardMax": 4,
+    "reliefThreshold": 8,
+    "reliefAmount": 4,
+    "mysteryNoExchangeChance": 0.25,
+    "mysteryResourceChance": 0.5
+  },
+  "danger": {
+    "seaMonsterStartDay": 40,
+    "seaMonsterBaseChance": 0.1,
+    "seaMonsterChanceStep": 0.03,
+    "seaMonsterChancePeriodDays": 10
+  },
+  "supply": {
+    "zhouMoPreserveChance": 0.25
   },
   "pacing": {
     "targetEndingDayMin": 20,
-    "targetEndingDayMax": 25
+    "targetEndingDayMax": 25,
+    "storyHookForceDay": 10,
+    "endingMainPoolStartDay": 11,
+    "endingEventCadenceDays": 3,
+    "endingEventProgressDelta": 2
   },
   "endingTheme": {
     "requirement": "随机故事线必须和高考强相关",
@@ -30,5 +51,40 @@
       "考场广播",
       "教务处通知"
     ]
+  },
+  "study": {
+    "dailyMaterialsDefault": 6,
+    "dailyMaterialsBiology": 5,
+    "dailyMaterialsChinese": 7,
+    "maxMaterialsPerStudent": 4,
+    "studyBaseReview": 5,
+    "shenYaoBonusChance": 0.75,
+    "shenYaoBonusProgress": 1,
+    "materialReview": 3,
+    "exploreMaterialReview": 1,
+    "studyFatigueGain": 1,
+    "restFatigueRecovery": 2,
+    "restMoodGain": 1,
+    "tutoringReview": 8,
+    "tutoringConfidence": 1,
+    "tutoringFatigue": 1,
+    "biologyFieldReview": 6,
+    "biologyRiskBonus": -0.1,
+    "biologyRewardBonus": 1,
+    "chineseClassReview": 2,
+    "chineseClassMood": 1,
+    "examIntervalDays": 7,
+    "jointExamIntervalDays": 14,
+    "examTargetDay7": 50,
+    "examTargetDay14": 60,
+    "examTargetDay21Plus": 70,
+    "poorScoreBelowTargetBy": 15,
+    "classPoorBelowTargetBy": 10,
+    "classroomLockDays": 7,
+    "jointRewardFood": 2,
+    "jointRewardWater": 2,
+    "consecutivePoorWeeksForExile": 2,
+    "scoreRandomMin": -5,
+    "scoreRandomMax": 5
   }
 }

@@ -7,7 +7,7 @@ namespace DeepSea.Autoload;
 
 public partial class GameState
 {
-    public void ResolveEvent(string choiceId)
+    public async void ResolveEvent(string choiceId)
     {
         if (Game is null) return;
         var next = GameEngine.ResolveEventChoice(Game, choiceId);
@@ -22,19 +22,18 @@ public partial class GameState
             return;
         }
 
-        Game = next;
-        Persist();
-        StartDayEventPrefetch(Game);
-        GD.Print($"[GameState] ResolveEvent → main, prefetching LLM day {next.Day}");
-        SetScreen("main");
-        EmitSignal(SignalName.StateChanged);
-        EmitSignal(SignalName.PhaseChanged, (int)Game.Phase);
-        EmitSignal(SignalName.OverlayOpened, (int)Game.Ui.ActiveOverlay);
+        await PrepareNextDayAndEnterAsync(next);
     }
 
     private bool EnterEventPhase()
     {
         if (Game is null) return false;
+        if (Game.SelectedTeacherType is null)
+        {
+            Game.Phase = GamePhase.TeacherSelect;
+            Game.Ui.ActiveOverlay = GameOverlay.TeacherSelect;
+            return true;
+        }
 
         if (!HasPendingEvent)
         {
@@ -51,23 +50,24 @@ public partial class GameState
         if (HasPendingEvent)
         {
             PendingDayEventConsumed = true;
-            Game.CurrentEvent = PrepareActiveEvent(PendingDayEvent!, Game);
+            Game.CurrentEvent = GameEngine.PrepareEventForState(Game, PendingDayEvent!);
         }
         else
         {
             if (Game.DayContentStatus == DayContentStatus.Failed)
             {
-                Game.CurrentEvent = null;
-                Game.Phase = GamePhase.Event;
-                Game.Ui.ActiveOverlay = GameOverlay.Event;
-                return true;
+                SetLoadingError(
+                    Game.DayContentErrorTitle ?? $"第 {Game.Day} 天事件生成失败",
+                    Game.DayContentErrorMessage ?? "当天事件尚未生成成功。",
+                    Game.DayContentErrorDetail ?? "请在 loading 页面重试事件生成。");
+                return false;
             }
 
-            StartDayEventPrefetch(Game);
-            Game.CurrentEvent = null;
-            Game.Phase = GamePhase.Event;
-            Game.Ui.ActiveOverlay = GameOverlay.Event;
-            return true;
+            SetLoadingError(
+                "事件尚未准备完成",
+                $"第 {Game.Day} 天事件还没有生成完成，不能进入事件阶段。",
+                "请等待当天事件生成成功后再继续。");
+            return false;
         }
 
         if (Game.CurrentEvent is null)
@@ -91,50 +91,80 @@ public partial class GameState
         return await _llm.GenerateDayEvent(state);
     }
 
-    private void StartDayEventPrefetch(GameStateData state, bool force = false)
+    private async Task<bool> PrepareNextDayAndEnterAsync(GameStateData next)
     {
-        if (_llm is null || state.LlmMode != LlmMode.Enabled) return;
-        if (!force && HasPendingEvent && Game?.DayEventDebug.LastRequestedDay == state.Day) return;
-        if (!force && Game?.DayContentStatus == DayContentStatus.Pending && Game.DayEventDebug.LastRequestedDay == state.Day) return;
-        if (state.Phase == GamePhase.GameOver) return;
+        Game = next;
+        PendingDayEvent = null;
+        PendingDayEventConsumed = false;
+        Persist();
+        StartLoading("day_transition");
+
+        var ready = await EnsureDayEventReadyAsync(Game);
+        if (!ready || Game is null) return false;
+
+        SetScreen("main");
+        EmitSignal(SignalName.StateChanged);
+        EmitSignal(SignalName.PhaseChanged, (int)Game.Phase);
+        EmitSignal(SignalName.OverlayOpened, (int)Game.Ui.ActiveOverlay);
+        GD.Print($"[GameState] day {Game.Day} event ready; entering main");
+        return true;
+    }
+
+    private async Task<bool> EnsureDayEventReadyAsync(GameStateData state, bool force = false)
+    {
+        if (_llm is null || state.LlmMode != LlmMode.Enabled)
+        {
+            SetLoadingError("事件生成不可用", "LLMService 未准备好，无法生成当天事件。", "请检查 Godot 自动加载配置后重试。");
+            return false;
+        }
+
+        if (state.SelectedTeacherType is null)
+            return true;
+
+        if (!force && HasPendingEvent && Game?.DayEventDebug.LastRequestedDay == state.Day)
+            return true;
 
         var day = state.Day;
+        var scheduledVariant = !GameEngine.ShouldForceEndingEvent(state) &&
+            GameEngine.ShouldTriggerSeaMonsterCrisis(state)
+            ? "SEA_MONSTER"
+            : null;
         var snapshot = GameEngine.CloneState(state);
+        snapshot.DayEventDebug.EventVariant = scheduledVariant;
         PendingDayEvent = null;
         PendingDayEventConsumed = false;
 
-        if (Game is not null)
+        state.DayContentLoading = true;
+        state.DayContentStatus = DayContentStatus.Pending;
+        state.DayContentErrorTitle = null;
+        state.DayContentErrorMessage = null;
+        state.DayContentErrorDetail = null;
+        state.DayEventDebug = new DayEventDebug
         {
-            Game.DayContentLoading = true;
-            Game.DayContentStatus = DayContentStatus.Pending;
-            Game.DayContentErrorTitle = null;
-            Game.DayContentErrorMessage = null;
-            Game.DayContentErrorDetail = null;
-            Game.DayEventDebug = new DayEventDebug
-            {
-                Source = "llm",
-                Status = "pending",
-                Attempts = force ? Game.DayEventDebug.Attempts + 1 : Math.Max(1, Game.DayEventDebug.Attempts),
-                LastRequestedDay = day,
-            };
-            Persist();
-            EmitSignal(SignalName.StateChanged);
-        }
+            Source = "llm",
+            Status = "pending",
+            Attempts = force ? state.DayEventDebug.Attempts + 1 : Math.Max(1, state.DayEventDebug.Attempts),
+            LastRequestedDay = day,
+            EventVariant = scheduledVariant,
+        };
+        Persist();
+        EmitSignal(SignalName.StateChanged);
 
-        _ = PrefetchDayEventAsync(snapshot, day);
-    }
-
-    private async Task PrefetchDayEventAsync(GameStateData snapshot, int day)
-    {
         try
         {
             var (evt, debug) = await GenerateDayEvent(snapshot);
             if (Game is null || Game.Day != day)
             {
                 GD.Print($"[GameState] 忽略过期事件 day={day}, current={Game?.Day}");
-                return;
+                return false;
             }
 
+            if (scheduledVariant == "SEA_MONSTER")
+            {
+                evt.Category = EventCategory.Danger;
+                evt.Variant = scheduledVariant;
+            }
+            debug.EventVariant = scheduledVariant;
             PendingDayEvent = evt;
             PendingDayEventConsumed = false;
             Game.DayContentLoading = false;
@@ -144,12 +174,13 @@ public partial class GameState
             Game.DayContentErrorDetail = null;
             Game.DayEventDebug = debug;
             Persist();
-            GD.Print($"[GameState] LLM day {day} 事件后台生成成功: {evt.Title}");
+            GD.Print($"[GameState] LLM day {day} 事件生成成功: {evt.Title}");
             EmitSignal(SignalName.StateChanged);
+            return true;
         }
         catch (Exception ex)
         {
-            if (Game is null || Game.Day != day) return;
+            if (Game is null || Game.Day != day) return false;
             PendingDayEvent = null;
             PendingDayEventConsumed = false;
             Game.DayContentLoading = false;
@@ -167,55 +198,24 @@ public partial class GameState
                 LastRequestedDay = day,
             };
             Persist();
-            GD.PrintErr($"[GameState] LLM 第 {day} 天事件后台生成失败: {ex.Message}");
+            GD.PrintErr($"[GameState] LLM 第 {day} 天事件生成失败: {ex.Message}");
+            SetLoadingError(Game.DayContentErrorTitle, Game.DayContentErrorMessage, Game.DayContentErrorDetail);
             EmitSignal(SignalName.StateChanged);
+            return false;
         }
     }
 
-    public void RetryDayEventPrefetch()
+    public async void RetryDayEventPrefetch()
     {
         if (Game is null) return;
-        StartDayEventPrefetch(Game, force: true);
-    }
+        StartLoading("day_transition");
+        await EnsureDayEventReadyAsync(Game, force: true);
+        if (Game is null || Game.DayContentStatus != DayContentStatus.Success || !HasPendingEvent) return;
 
-    private static ActiveEvent PrepareActiveEvent(ActiveEvent e, GameStateData state)
-    {
-        PrepareTradeChoices(e, state);
-        foreach (var choice in e.Choices) choice.DisabledReason ??= GetChoiceDisabledReason(state, choice);
-        return e;
-    }
-
-    private static void PrepareTradeChoices(ActiveEvent e, GameStateData state)
-    {
-        if (e.Category != EventCategory.Trade) return;
-
-        var candidates = GameEngine.GetTradeCandidates(state).Take(3).ToList();
-        if (candidates.Count == 0)
-        {
-            foreach (var choice in e.Choices)
-            {
-                if (choice.ConsumesResource == "trade_item" || !string.IsNullOrWhiteSpace(choice.RequiredItem))
-                    choice.DisabledReason = "没有可交易物";
-            }
-            return;
-        }
-
-        var tradeChoice = e.Choices.FirstOrDefault(c => c.ConsumesResource == "trade_item")
-            ?? e.Choices.FirstOrDefault(c => c.InventoryRemove.Count > 0)
-            ?? e.Choices.FirstOrDefault();
-        if (tradeChoice is null) return;
-
-        tradeChoice.ConsumesResource = "trade_item";
-        tradeChoice.RequiredItem = null;
-        if (!tradeChoice.ResourceDelta.ContainsKey("food") && !tradeChoice.ResourceDelta.ContainsKey("water"))
-        {
-            tradeChoice.ResourceDelta["food"] = 1;
-            tradeChoice.ResourceDelta["water"] = 1;
-        }
-        tradeChoice.Label = $"交易：拿出 {candidates[0].Name}";
-        tradeChoice.Result = string.IsNullOrWhiteSpace(tradeChoice.Result)
-            ? $"你用 {candidates[0].Name} 换回了一点能撑下去的物资。"
-            : tradeChoice.Result;
+        SetScreen("main");
+        EmitSignal(SignalName.StateChanged);
+        EmitSignal(SignalName.PhaseChanged, (int)Game.Phase);
+        EmitSignal(SignalName.OverlayOpened, (int)Game.Ui.ActiveOverlay);
     }
 
     private void ApplyLoadout(GameStateData state, List<string> items, PetState pet, List<EndingLineState> endingLines)
@@ -236,17 +236,6 @@ public partial class GameState
                 sourceLabel: owned ? "初始获得" : "尚未获得", acquiredDay: owned ? 1 : null));
         }
         if (state.Pets.Count > 1) state.Pets[1] = pet;
-    }
-
-    private static string? GetChoiceDisabledReason(GameStateData state, EventChoice choice)
-    {
-        var owned = state.Inventory.Items.Where(i => i.Owned).Select(i => i.Name).ToHashSet();
-        if (!string.IsNullOrWhiteSpace(choice.RequiredItem) && !owned.Contains(choice.RequiredItem)) return $"缺少 {choice.RequiredItem}";
-        if (choice.ConsumesResource == "food" && state.Resources.Food < 1) return "食物不足";
-        if (choice.ConsumesResource == "water" && state.Resources.Water < 1) return "饮水不足";
-        if (choice.ConsumesResource == "medkit" && !state.Resources.Medkit) return "医疗箱不足";
-        if (choice.ConsumesResource == "trade_item" && !GameEngine.GetTradeCandidates(state).Any()) return "没有可交易物";
-        return null;
     }
 
 }

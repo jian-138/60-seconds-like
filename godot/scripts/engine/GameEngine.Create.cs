@@ -7,16 +7,22 @@ public static partial class GameEngine
 {
     public static GameStateData CreateInitialGame(LlmMode mode)
     {
+        var endingLines = BootstrapData.BuildDefaultEndingLines();
         var state = new GameStateData
         {
             Day = 1,
-            Phase = GamePhase.Diary,
+            Phase = GamePhase.TeacherSelect,
             LlmMode = mode,
             ItemsGenerated = false,
             LoadoutStatus = mode == LlmMode.Enabled ? LoadoutStatus.Pending : LoadoutStatus.Disabled,
             LoadoutError = null,
             Resources = new GlobalResources { Food = 6, Water = 5, Medkit = true },
-            Characters = BootstrapData.CreateInitialCharacters(),
+            Characters = new List<CharacterState>(),
+            PendingSystemHighlights = new List<string>(),
+            SelectedTeacherType = null,
+            StudyState = new StudySystemState(),
+            PendingExamResult = null,
+            PendingExileRequired = false,
             Inventory = new InventoryState
             {
                 Items = new List<InventoryItem>
@@ -26,8 +32,8 @@ public static partial class GameEngine
                 },
             },
             Pets = BootstrapData.CreateInitialPets(),
-            EndingLines = BootstrapData.BuildDefaultEndingLines(),
-            Endings = BootstrapData.BuildDefaultEndingLines().ToDictionary(e => e.Key, _ => 0),
+            EndingLines = endingLines,
+            Endings = endingLines.ToDictionary(e => e.Key, _ => 0),
             ExpeditionPrepared = false,
             Expedition = null,
             History = new List<EventHistory>(),
@@ -42,7 +48,7 @@ public static partial class GameEngine
             DayEventDebug = new DayEventDebug(),
             Ui = new GameUiState
             {
-                ActiveOverlay = GameOverlay.Diary,
+                ActiveOverlay = GameOverlay.TeacherSelect,
                 HasUnreadDiary = true,
                 SelectedCharacterId = null,
                 DebugOpen = false,
@@ -69,13 +75,14 @@ public static partial class GameEngine
             Report = new DayReport
             {
                 Day = state.Day,
-                Title = "第 1 天：海景第一高中仍在营业",
-                Summary = "广播还能响，窗外只有海。你们决定先在教学楼里撑过第一轮混乱。",
+                Title = "第 1 天：先决定谁来带班",
+                Summary = "广播还能响，窗外只有海。正式开始前，需要先选择本局老师类型。",
                 Highlights = new List<string>
                 {
                     $"初始库存：{FormatResourceStock("food", state.Resources.Food)}，{FormatResourceStock("water", state.Resources.Water)}",
                     $"固定道具：{fixedOwned}",
                     $"随机道具示例：{(string.IsNullOrWhiteSpace(examples) ? "今天的物资还在海雾里慢慢浮现" : examples)}",
+                    "本局角色将在老师选择后启用：1 名老师 + 4 名学生。每个人都有明确的任务和能力。",
                 },
             }
         }.Report;

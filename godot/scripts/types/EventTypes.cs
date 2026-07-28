@@ -15,6 +15,8 @@ public sealed class EventChoice
     public List<string> InventoryRemove { get; set; } = new();
     public Dictionary<string, int> PetProgress { get; set; } = new();
     public Dictionary<string, int> EndingDelta { get; set; } = new();
+    public string? SacrificePetId { get; set; }
+    public string? SacrificeCharacterId { get; set; }
     public ExpeditionDelta? ExpeditionDelta { get; set; }
 }
 
@@ -24,6 +26,7 @@ public sealed class ActiveEvent
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public EventCategory Category { get; set; } = EventCategory.Danger;
+    public string? Variant { get; set; }
     public InteractionType InteractionType { get; set; } = InteractionType.Select;
     public List<string> Tags { get; set; } = new();
     public List<EventChoice> Choices { get; set; } = new();
@@ -105,6 +108,7 @@ public sealed class ExpeditionPlan
     public bool Enabled { get; set; }
     public string? CharacterId { get; set; }
     public List<string> ItemIds { get; set; } = new();
+    public bool BiologyFieldObservation { get; set; }
 }
 
 public sealed class ExpeditionState
@@ -115,6 +119,9 @@ public sealed class ExpeditionState
     public int ReturnDay { get; set; }
     public double RiskBonus { get; set; }
     public int RewardBonus { get; set; }
+    public int ReviewRewardOnReturn { get; set; }
+    public int ItemFindAttempts { get; set; } = 1;
+    public bool BiologyFieldObservation { get; set; }
 }
 
 public sealed class ExpeditionDelta

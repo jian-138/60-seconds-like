@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { buildDebugSnapshot } from "@/lib/gameEngine";
+import { buildDebugSnapshot } from "@/lib/engine";
 import { useGameStore } from "@/store/useGameStore";
 
 export default function DebugPage() {

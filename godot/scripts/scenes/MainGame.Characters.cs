@@ -12,6 +12,13 @@ public partial class MainGame
     {
         var visible = game.Characters.Where(c => c.State != CharacterLocation.Dead).ToList();
         var cards = _characterRow.GetChildren().OfType<Button>().ToList();
+        while (cards.Count < visible.Count && cards.Count > 0)
+        {
+            var clone = (Button)cards[0].Duplicate();
+            clone.Name = $"Card{cards.Count + 1}";
+            _characterRow.AddChild(clone);
+            cards.Add(clone);
+        }
         for (var i = 0; i < cards.Count; i++)
         {
             var card = cards[i];
@@ -59,10 +66,10 @@ public partial class MainGame
 
     private void LoadPortraitTextures()
     {
-        _portraitTextures["laoma"] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_laoma_large.png");
-        _portraitTextures["meili"] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_meili_large.png");
-        _portraitTextures["tiezhu"] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_tiezhu.png");
-        _portraitTextures["xiaoyu"] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_xiaoyu.png");
+        _portraitTextures["teacher_biology"] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_laoma_large.png");
+        _portraitTextures["teacher_chinese"] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_meili_large.png");
+        _portraitTextures[DeepSea.Data.BootstrapData.MaTengId] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_tiezhu.png");
+        _portraitTextures[DeepSea.Data.BootstrapData.LinXiaoYuId] = GD.Load<Texture2D>("res://assets/art/characters/extracted/char_xiaoyu.png");
     }
 
     private static void EnsureCharacterCardSignal(Button card)
@@ -80,4 +87,3 @@ public partial class MainGame
     }
 
 }
-

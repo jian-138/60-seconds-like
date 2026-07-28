@@ -220,3 +220,12 @@ export const fixedEndingTemplates: LlmGeneratedEvent[] = [
     ],
   },
 ];
+
+export function getFixedEndingTemplate(endingKey: string): LlmGeneratedEvent | null {
+  const idByKey: Record<string, string> = {
+    vacation: "ending_vacation",
+    cancelExam: "ending_cancel_exam",
+    petTakeover: "ending_pet_takeover",
+  };
+  return fixedEndingTemplates.find((template) => template.id === (idByKey[endingKey] ?? `ending_${endingKey}`)) ?? null;
+}

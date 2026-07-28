@@ -23,7 +23,7 @@ godot/
 │   │   ├── EventTypes.cs      # EventChoice/ActiveEvent/NarrativeChain/FreeTextJudgement 等
 │   │   └── ItemTypes.cs       # InventoryItem/PetState/ResourcePreservedState
 │   ├── data/
-│   │   └── BootstrapData.cs   # 静态数据（4角色/2宠物/固定结局线/Day1事件/物品构建）
+│   │   └── BootstrapData.cs   # 静态数据（4角色/2宠物/固定结局槽位/Day1事件/物品构建）
 │   ├── engine/                # 纯函数引擎（partial class, 无副作用）
 │   │   ├── GameEngine.cs      # 常量+公共辅助(FormatResourceStock/GetMoodText/BuildDebugSnapshot)
 │   │   ├── GameEngine.Create.cs     # CreateInitialGame
@@ -120,17 +120,20 @@ GameEngine 按职责拆分为 7 个 partial 文件，LLMService 拆分为 5 个�
 | RESOURCE_PORTIONS_PER_PACK | 3 |
 
 ### 角色
-- laoma (马建国): 免疫负面情绪
-- meili (刘美丽): 交易事件更稳定
-- tiezhu (王铁柱): 探索 riskBonus=-0.1, rewardBonus=1
-- xiaoyu (赵小鱼): 特殊事件/结局线更容易
+- teacher_biology (顾迟): 生物老师兼班主任；生物任务提高生物、水源和食物事件判断成功率
+- teacher_chinese (韩知微): 语文老师；语文任务提高文字、广播和记录事件的线索识别率
+- student_1 (沈遥): 学习任务 75% 概率使学术进度额外 +1
+- student_2 (马腾): 探索任务 50% 概率使本次物资收获增加 50%
+- student_3 (林小渔): 信息任务提高广播、监听和外界线索质量
+- student_4 (周默): 分配资源时 25% 概率本次资源不消耗
 
 ### 5 阶段循环
 diary → supply → expedition → event → (advance day → diary)
 
-### 6 结局线
-固定结局：全员死亡（全校变成海景房）/ petTakeover（宠物占领学校）。
-随机结局：每局开局生成 4 条故事线，使用 story_1~story_4 作为稳定 key，达到 10 后触发对应结局。
+### 6 结局槽位
+固定失败结局：全员死亡（全校变成海景房）。
+固定宠物结局：已解锁本局随机宠物，并且 Food 与 Water 均超过 7 罐，连续保持 5 天后触发宠物占领学校。
+随机结局：每局开局生成 4 条故事线，使用 story_1~story_4 作为稳定 key；每条完成 4 个对应前置 `ENDING` 事件后触发。
 
 ### LLM 集成
 - DeepSeek API: `deepseek-chat` (可通过环境变量 DEEPSEEK_MODEL 覆盖)

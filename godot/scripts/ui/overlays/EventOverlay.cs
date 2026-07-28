@@ -119,45 +119,7 @@ public static class EventOverlay
 
     private static void ShowResourcePickInteraction(VBoxContainer vbox, VBoxContainer choicesBox, ActiveEvent evt, GameStateData game)
     {
-        // Quick resource buttons
-        var resourceRow = new HBoxContainer();
-        resourceRow.AddChild(new Label { Text = "资源方案：" });
-
-        var foodBtn = new Button
-        {
-            Text = "消耗 1 份食物",
-            Disabled = game.Resources.Food < 1,
-            CustomMinimumSize = new Vector2(132, 40),
-        };
-        foodBtn.Pressed += () => GameState.Instance?.ResolveEvent(
-            evt.Choices.FirstOrDefault(c => c.ConsumesResource == "food")?.Id ?? evt.Choices.First().Id);
-        resourceRow.AddChild(foodBtn);
-
-        var waterBtn = new Button
-        {
-            Text = "消耗 1 份饮水",
-            Disabled = game.Resources.Water < 1,
-            CustomMinimumSize = new Vector2(132, 40),
-        };
-        waterBtn.Pressed += () => GameState.Instance?.ResolveEvent(
-            evt.Choices.FirstOrDefault(c => c.ConsumesResource == "water")?.Id ?? evt.Choices.First().Id);
-        resourceRow.AddChild(waterBtn);
-
-        if (game.Resources.Medkit)
-        {
-            var medkitBtn = new Button
-            {
-                Text = "消耗医疗箱",
-                CustomMinimumSize = new Vector2(132, 40),
-            };
-            medkitBtn.Pressed += () => GameState.Instance?.ResolveEvent(
-                evt.Choices.FirstOrDefault(c => c.ConsumesResource == "medkit")?.Id ?? evt.Choices.First().Id);
-            resourceRow.AddChild(medkitBtn);
-        }
-
-        choicesBox.AddChild(resourceRow);
-
-        // Also show standard choices
+        choicesBox.AddChild(new Label { Text = "选择一种资源或物资方案：" });
         ShowChoiceButtons(choicesBox, evt);
 
         // Free text area

@@ -3,6 +3,8 @@ import type {
   ActiveEvent,
   DayEventDebug,
   DayReport,
+  EndingKey,
+  EndingLine,
   EventCategory,
   EventChoice,
   FreeTextJudgement,
@@ -11,7 +13,9 @@ import type {
   InteractionType,
   LlmGeneratedEvent,
   PetState,
+  PoolEventSlot,
 } from "@/types/game";
+import { FIXED_ENDING_KEYS } from "@/types/game";
 
 const characterEffectSchema = z.object({
   target: z.enum(["all_home", "random_home", "specific"]),
@@ -64,6 +68,7 @@ const generatedEventSchema = z
         arcId: z.string().optional(),
         arcTheme: z.string().optional(),
         totalEventsInArc: z.number().min(2).max(3).optional(),
+        endingKey: z.string().optional(),
       })
       .optional(),
   })
@@ -111,6 +116,13 @@ const initialLoadoutSchema = z.object({
     name: z.string().min(1).max(24),
     description: z.string().min(1).max(120),
   }),
+});
+
+const endingLinesSchema = z.object({
+  lines: z.array(z.object({
+    name: z.string().min(1).max(24),
+    theme: z.string().min(1).max(80),
+  })).min(3).max(3),
 });
 
 export class LlmGenerationError extends Error {
@@ -694,6 +706,9 @@ function coerceEventPayload(raw: unknown): unknown {
     if (arcId !== undefined) normalizedChain.arcId = arcId;
     if (arcTheme !== undefined) normalizedChain.arcTheme = arcTheme;
     if (totalEventsInArc !== undefined) normalizedChain.totalEventsInArc = totalEventsInArc;
+    const endingKey = coerceTextValue(normalizedChain.endingKey ?? normalizedChain.ending_key ?? normalizedChain.ending);
+    if (endingKey !== undefined) normalizedChain.endingKey = endingKey;
+    else delete normalizedChain.endingKey;
     payload.chain = normalizedChain;
   }
 
@@ -1027,7 +1042,7 @@ function validateDayEventQuota(event: LlmGeneratedEvent, quota: DayEventQuota) {
 }
 
 function summarizeCharacterState(character: GameState["characters"][number]) {
-  return `${character.name}:hp${character.health}/h${character.hunger}/t${character.thirst}/s${character.sick}/m${character.mood}`;
+  return `${character.name}(${character.state})/${character.ability}:hp${character.health}/h${character.hunger}/t${character.thirst}/s${character.sick}/m${character.mood}`;
 }
 
 function buildDayEventMessages(
@@ -1043,12 +1058,33 @@ function buildDayEventMessages(
     .filter((item) => item.owned && item.kind !== "random")
     .slice(0, 2)
     .map((item) => item.name);
-  const visiblePets = state.pets.filter((pet) => pet.adopted || pet.progress > 0).slice(0, 1).map((pet) => pet.name);
+  const petInfo = state.pets.map((pet) => ({
+    name: pet.name,
+    adopted: pet.adopted,
+    progress: pet.progress,
+    description: pet.description.slice(0, 40),
+  }));
   const recentHistory = state.history.length > 0 ? (compact ? buildCompactHistorySnapshot(state) : buildHistorySnapshot(state)) : undefined;
   const quota = buildDayEventQuota(state, ownedRandomItems, chainContext);
   const systemContent = compact
-    ? "你是深海校园黑色幽默事件导演。只输出合法 JSON。总字数不超过 260。title<=10字，description<=36字，tags<=2，label<=6字，result<=18字。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。遵守 quota：若 mustUseResourcePick=true，本次必须是 RESOURCE_PICK；若 mustConsumeRandomItem=true，本次至少一个 choice 必须填写 requiredItem，并在 inventoryRemove 中写入同名随机物资。RESOURCE_PICK 也可以同时要求 randomInventory 里的道具，但仍必须保留 consumesResource=food/water/medkit。不要对白，不要解释。"
-    : "你是深海校园黑色幽默事件导演。只能输出 JSON。title<=10字，description<=36字，category 七选一，interactionType 四选一，tags<=2。label=玩家动作(动词开头，不写结果)，result=动作后果。优先基于当天资源、角色状态、最近一天余波和连锁主题生成事件。遵守配额而不是全局偏向：若 state.quota.mustUseResourcePick=true，本次 interactionType 必须为 RESOURCE_PICK；若 state.quota.mustConsumeRandomItem=true，本次至少一个 choice 必须消耗 state.randomInventory 中的随机物资，写法为 requiredItem=物资名 且 inventoryRemove=[同名物资]。RESOURCE_PICK 也允许同时绑定随机物资，即某个 choice 既有 consumesResource(food/water/medkit) 又有 requiredItem/inventoryRemove。若未触发配额，不要刻意偏向 ITEM_SELECT 或 YES_NO。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。";
+    ? "你是深海校园黑色幽默事件导演。只输出合法 JSON。总字数不超过 260。title<=10字，description<=36字，tags<=2，label<=6字，result<=18字。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。遵守 quota：若 mustUseResourcePick=true，本次必须是 RESOURCE_PICK；若 mustConsumeRandomItem=true，本次至少一个 choice 必须填写 requiredItem，并在 inventoryRemove 中写入同名随机物资。RESOURCE_PICK 也可以同时要求 randomInventory 里的道具，但仍必须保留 consumesResource=food/water/medkit。遵守资源规则：HYGIENE只动health/sick不动food/water/道具；TRADE/PET才动food/water；MOOD/DANGER/CHARACTER/ENDING强关联背包道具(requiredItem+inventoryRemove)。可以酌情用 endingDelta 微量推进结局（1-2点），不要过度。"
+    : "你是深海校园黑色幽默事件导演。只能输出 JSON。title<=10字，description<=36字，category 七选一，interactionType 四选一，tags<=2。label=玩家动作(动词开头，不写结果)，result=动作后果。优先基于当天资源、角色状态、最近一天余波和连锁主题生成事件。遵守配额而不是全局偏向：若 state.quota.mustUseResourcePick=true，本次 interactionType 必须为 RESOURCE_PICK；若 state.quota.mustConsumeRandomItem=true，本次至少一个 choice 必须消耗 state.randomInventory 中的随机物资，写法为 requiredItem=物资名 且 inventoryRemove=[同名物资]。RESOURCE_PICK 也允许同时绑定随机物资，即某个 choice 既有 consumesResource(food/water/medkit) 又有 requiredItem/inventoryRemove。若未触发配额，不要刻意偏向 ITEM_SELECT 或 YES_NO。YES_NO=2个choices，RESOURCE_PICK=3个choices且 consumesResource=food/water/medkit，NONE=1个choice。资源规则：HYGIENE只能动characterEffects.health/sick；TRADE和PET才动resourceDelta(food/water)；MOOD/DANGER/CHARACTER/ENDING必须强关联背包道具(requiredItem+inventoryRemove)；PET事件inventoryRemove和resourceDelta(food)可同时出现。你可以用 endingDelta 微量推进结局进度（1-2点），但主要结局事件在池中。注意有角色外出(away)时不要忽略他们的状态。";
+
+  const expeditionSnapshot = state.expedition?.active ? {
+    active: true,
+    characterId: state.expedition.characterId,
+    returnDay: state.expedition.returnDay,
+  } : null;
+
+  const categoryRules = {
+    HYGIENE: "只动characterEffects(health/sick)，不动food/water/道具",
+    TRADE: "只动resourceDelta(food/water)，不动道具",
+    MOOD: "强关联背包道具(requiredItem+inventoryRemove)，不动food/water",
+    PET: "前置事件动resourceDelta(food)换petProgress；领养后动food换petProgress+resourceDelta奖励",
+    DANGER: "强关联背包道具(requiredItem+inventoryRemove)，不动food/water",
+    CHARACTER: "强关联背包道具(requiredItem+inventoryRemove)，不动food/water",
+    ENDING: "强关联背包道具(requiredItem+inventoryRemove)，不动food/water",
+  };
 
   const userPayload = compact
     ? {
@@ -1059,9 +1095,12 @@ function buildDayEventMessages(
           characters: state.characters.map(summarizeCharacterState),
           randomInventory: ownedRandomItems,
           keyInventory: ownedKeyItems,
-          pets: visiblePets,
+          pets: petInfo,
           recentHistory,
           quota,
+          expedition: expeditionSnapshot,
+          endingLines: state.endingLines.map((l) => l.endingKey),
+          categoryRules,
         },
         chain: chainContext?.active ? { theme: chainContext.theme, day: chainContext.currentDay, maxDays: chainContext.maxDays } : undefined,
       }
@@ -1074,9 +1113,12 @@ function buildDayEventMessages(
           randomInventory: ownedRandomItems,
           keyInventory: ownedKeyItems,
           inventory: [...ownedRandomItems, ...ownedKeyItems],
-          pets: visiblePets,
+          pets: petInfo,
           recentHistory,
           quota,
+          expedition: expeditionSnapshot,
+          endingLines: state.endingLines.map((l) => l.endingKey),
+          categoryRules,
         },
         narrativeChain: chainContext?.active
           ? {
@@ -1456,6 +1498,7 @@ function normalizeGeneratedEvent(payload: z.infer<typeof generatedEventSchema>, 
           arcId: payload.chain.arcId,
           arcTheme: payload.chain.arcTheme,
           totalEventsInArc: payload.chain.totalEventsInArc,
+          endingKey: payload.chain.endingKey,
         }
       : undefined,
   };
@@ -1657,6 +1700,110 @@ export async function generateInitialLoadout(): Promise<{ items: string[]; pet: 
       progress: 0,
     },
   };
+}
+
+export async function generateRandomEndingLines(): Promise<EndingLine[]> {
+  const fixedLines: EndingLine[] = FIXED_ENDING_KEYS.map((key) => {
+    const meta: Record<string, { name: string; theme: string }> = {
+      vacation: { name: "终于放假", theme: "援救信号被收到，海平面的另一端传来生还者的回音" },
+      cancelExam: { name: "高考取消", theme: "马建国的公式指向了通往海面的数学路径" },
+      petTakeover: { name: "宠物占领学校", theme: "深海宠物们正在组织一场校园政变" },
+    };
+    return { endingKey: key, name: meta[key].name, theme: meta[key].theme, isFixed: true };
+  });
+
+  const request = await requestJsonOrThrow(
+    [
+      {
+        role: "system",
+        content:
+          "你是深海校园生存游戏的结局导演。输出合法 JSON，格式固定为 {\"lines\":[{\"name\":\"结局名\",\"theme\":\"一句话主题\"},...共3个]}。"
+          + "3 条随机结局线必须与深海校园世界观一致：荒诞、黑色幽默、互联网梗风。结局名 3-8 字，主题 10-40 字。"
+          + "每条线必须独特，不与已有的「终于放假」「高考取消」「宠物占领学校」重复。",
+      },
+      {
+        role: "user",
+        content: JSON.stringify({
+          world: "2077 年，海景第一高中沉入太平洋 3872 米深处，师生们在教学楼里艰难求生。",
+          existing: ["终于放假", "高考取消", "宠物占领学校"],
+          constraints: ["3 条全新的支线结局", "不重复已有结局", "荒诞黑色幽默风", "每条名字 3-8 字，主题 10-40 字"],
+        }),
+      },
+    ],
+    15_000,
+    "generateRandomEndingLines",
+    { temperature: 0.4, maxTokens: 400 },
+  );
+
+  const parsed = endingLinesSchema.safeParse(request.payload);
+  if (!parsed.success) {
+    throwGenerationError("ending_lines_schema_invalid", "随机结局线结构不符合协议", summarizeZodError(parsed.error), request.payload);
+  }
+
+  return [
+    ...fixedLines,
+    ...parsed.data.lines.map((line, index) => ({
+      endingKey: `random_${index + 1}`,
+      name: line.name.trim(),
+      theme: line.theme.trim(),
+      isFixed: false,
+    })),
+  ];
+}
+
+export async function generatePoolEvent(
+  slot: PoolEventSlot,
+  sameLineHistory: Array<{ title: string; description: string; choices: Array<{ label: string; result: string }> }>,
+  game: GameState,
+): Promise<LlmGeneratedEvent> {
+  const isFinal = slot.stage === 99;
+  const systemContent = isFinal
+    ? "你是深海校园生存游戏的结局导演。输出合法 JSON。这是结局线「{name}」{theme} 的终局事件。"
+      + "interactionType 必须为 YES_NO，category 为 ENDING，2 个 choices。"
+      + "endingDelta 必须设为 {{ \"{endingKey}\": 10 }} 以确保触发结局。"
+      + "保持黑色幽默风格。"
+    : "你是深海校园生存游戏的事件导演。输出合法 JSON。这是结局线「{name}」{theme} 的第 {stage} 个前置事件。"
+      + "前序事件已列出，请保持主题呼应和因果连续性。"
+      + "interactionType 可为 YES_NO/RESOURCE_PICK/ITEM_SELECT，category 避免 ENDING。"
+      + "endingDelta 设为 {{ \"{endingKey}\": 1-2 }}。保持黑色幽默风格。";
+
+  const endingLine = game.endingLines.find((line) => line.endingKey === slot.endingKey);
+  const lineName = endingLine?.name ?? slot.endingKey;
+  const lineTheme = endingLine?.theme ?? "";
+
+  const request = await requestJsonOrThrow(
+    [
+      {
+        role: "system",
+        content: systemContent
+          .replace("{name}", lineName)
+          .replace("{theme}", lineTheme)
+          .replace("{stage}", String(slot.stage))
+          .replace("{endingKey}", slot.endingKey)
+          .replace("{endingKey}", slot.endingKey),
+      },
+      {
+        role: "user",
+        content: JSON.stringify({
+          endingKey: slot.endingKey,
+          endingName: lineName,
+          endingTheme: lineTheme,
+          stage: slot.stage,
+          isFinal,
+          previousEvents: sameLineHistory,
+          gameState: {
+            day: game.day,
+            characters: game.characters.map((c) => `${c.name}:${c.state}`),
+          },
+        }),
+      },
+    ],
+    15_000,
+    `generatePoolEvent_${slot.id}`,
+    { temperature: 0.3, maxTokens: 1200 },
+  );
+
+  return parseGeneratedDayEventPayload(request.payload, game.day);
 }
 
 export async function generateDayEvent(

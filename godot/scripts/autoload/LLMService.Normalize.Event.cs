@@ -30,6 +30,7 @@ public partial class LLMService
             Title = title,
             Description = description,
             Category = category,
+            Variant = FirstText(raw, "variant", "eventVariant", "event_variant", "tradeType", "trade_type", "dangerType", "danger_type"),
             InteractionType = interactionType,
             Tags = CoerceStringArray(FirstElement(raw, "tags", "keywords", "labels"), 6),
             Choices = choices,
@@ -189,6 +190,8 @@ public partial class LLMService
         InventoryRemove = choice.InventoryRemove.ToList(),
         PetProgress = new Dictionary<string, int>(choice.PetProgress),
         EndingDelta = new Dictionary<string, int>(choice.EndingDelta),
+        SacrificePetId = choice.SacrificePetId,
+        SacrificeCharacterId = choice.SacrificeCharacterId,
         ExpeditionDelta = choice.ExpeditionDelta,
     };
 

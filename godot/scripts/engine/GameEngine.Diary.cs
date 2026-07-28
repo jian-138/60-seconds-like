@@ -8,7 +8,9 @@ public static partial class GameEngine
     public static GameStateData BuildDiaryReport(GameStateData state, EventHistory? previousHistory = null)
     {
         var next = CloneState(state);
-        var highlights = new List<string>();
+        EnsureStudyState(next);
+        var highlights = new List<string>(next.PendingSystemHighlights);
+        next.PendingSystemHighlights.Clear();
         var summary = previousHistory?.Result ?? "窗外还是永恒黑海，广播还是按时响起。至少今天你们还在名单上。";
 
         if (ShouldApplyMetabolism(next.Day))
@@ -26,6 +28,18 @@ public static partial class GameEngine
 
         if (previousHistory is not null) highlights.Add($"昨日事件：{previousHistory.Title}");
 
+        if (next.PendingExamResult is not null)
+        {
+            var exam = next.PendingExamResult;
+            var examType = exam.IsJoint ? "联考" : "周考";
+            highlights.Add($"学习系统：第 {exam.Day} 天{examType}班级均分 {exam.ClassAverage}，目标 {exam.TargetScore}。");
+            if (!string.IsNullOrWhiteSpace(exam.Reward)) highlights.Add(exam.Reward);
+            if (exam.ExileRequired) highlights.Add("连续两周班级均分过差，必须放逐 1 名学生后才能继续。");
+        }
+
+        foreach (var line in BuildStudySummaryLines(next).Take(6))
+            highlights.Add(line);
+
         foreach (var character in next.Characters)
         {
             if (character.State == CharacterLocation.Dead)
@@ -37,6 +51,7 @@ public static partial class GameEngine
         }
 
         next = ResolveExpedition(next, highlights);
+        next = StartPreparedExpedition(next, highlights);
         var aliveCount = next.Characters.Count(c => c.State != CharacterLocation.Dead);
         if (aliveCount == 0)
         {

@@ -32,18 +32,20 @@ public partial class GameState
         catch (Exception ex) { SetLoadingError("自由文本裁定失败", ex.Message, ex.ToString()); }
     }
 
-    public void ConfirmFreeTextJudgement(string text)
+    public async void ConfirmFreeTextJudgement(string text)
     {
         if (Game is null) return;
-        Game = GameEngine.ResolveFreeTextJudgement(Game, text);
-        Persist();
+        var next = GameEngine.ResolveFreeTextJudgement(Game, text);
 
-        if (Game.Phase == GamePhase.GameOver) { EmitSignal(SignalName.StateChanged); return; }
-        StartDayEventPrefetch(Game);
-        SetScreen("main");
-        EmitSignal(SignalName.StateChanged);
-        EmitSignal(SignalName.PhaseChanged, (int)Game.Phase);
-        EmitSignal(SignalName.OverlayOpened, (int)Game.Ui.ActiveOverlay);
+        if (next.Phase == GamePhase.GameOver)
+        {
+            Game = next;
+            Persist();
+            EmitSignal(SignalName.StateChanged);
+            return;
+        }
+
+        await PrepareNextDayAndEnterAsync(next);
     }
 
 }

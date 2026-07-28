@@ -1,8 +1,13 @@
 namespace DeepSea.Types;
 
-public enum GamePhase { Diary, Supply, Expedition, Event, GameOver }
-public enum GameOverlay { None, Diary, Supply, Expedition, Event, GameOver, Bag }
+public enum GamePhase { Diary, Supply, Expedition, Event, GameOver, TeacherSelect, Study }
+public enum GameOverlay { None, Diary, Supply, Expedition, Event, GameOver, Bag, TeacherSelect, Study }
 public enum CharacterLocation { Home, Away, Dead, Mad }
+public enum RoleType { Teacher, Student }
+public enum TeacherType { Biology, Chinese }
+public enum StudyAction { Study, Rest, Explore }
+public enum ChineseClassBonus { None, Review, Mood }
+public enum RemovalCause { None, Death, Exile, Sacrifice }
 public enum EventCategory { Hygiene, Trade, MapRelated, Pet, Danger, Character, Ending }
 public enum InteractionType { None, YesNo, Select, ResourcePick }
 public enum InventorySourceType { Initial, Event, Expedition }
@@ -25,6 +30,69 @@ public sealed class DayReport
     public List<string> Highlights { get; set; } = new();
 }
 
+public sealed class StudyPlan
+{
+    public Dictionary<string, StudyAction> Actions { get; set; } = new();
+    public Dictionary<string, int> Materials { get; set; } = new();
+    public string? TutoringStudentId { get; set; }
+    public ChineseClassBonus ChineseBonus { get; set; } = ChineseClassBonus.None;
+}
+
+public sealed class StudentStudyState
+{
+    public string CharacterId { get; set; } = string.Empty;
+    public int ReviewProgress { get; set; }
+    public int Fatigue { get; set; }
+    public int Confidence { get; set; }
+    public int ClassroomLockedUntilDay { get; set; }
+    public StudyAction TodayAction { get; set; } = StudyAction.Study;
+    public int TodayMaterials { get; set; }
+    public bool TodayRoleBonusTriggered { get; set; }
+    public List<ExamResult> ExamHistory { get; set; } = new();
+}
+
+public sealed class ExamStudentResult
+{
+    public string CharacterId { get; set; } = string.Empty;
+    public int Score { get; set; }
+    public bool Poor { get; set; }
+    public bool ClassroomLocked { get; set; }
+    public bool WaivedByTeacher { get; set; }
+}
+
+public sealed class ExamResult
+{
+    public int Day { get; set; }
+    public bool IsWeekly { get; set; }
+    public bool IsJoint { get; set; }
+    public int TargetScore { get; set; }
+    public int ClassAverage { get; set; }
+    public bool ClassPoor { get; set; }
+    public bool ExileRequired { get; set; }
+    public string Reward { get; set; } = string.Empty;
+    public List<ExamStudentResult> Students { get; set; } = new();
+}
+
+public sealed class ExamPenaltyState
+{
+    public string CharacterId { get; set; } = string.Empty;
+    public int LockedUntilDay { get; set; }
+    public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class StudySystemState
+{
+    public Dictionary<string, StudentStudyState> Students { get; set; } = new();
+    public List<ExamResult> ExamHistory { get; set; } = new();
+    public List<ExamPenaltyState> Penalties { get; set; } = new();
+    public int ConsecutivePoorClassWeeks { get; set; }
+    public int LastResolvedDay { get; set; }
+    public int ChineseWaiverWeekStartDay { get; set; }
+    public bool ChineseWeeklyWaiverUsed { get; set; }
+    public string? TodayTutoringStudentId { get; set; }
+    public ChineseClassBonus ChineseBonus { get; set; } = ChineseClassBonus.None;
+}
+
 public sealed class DayEventDebug
 {
     public string Source { get; set; } = "idle";
@@ -35,6 +103,7 @@ public sealed class DayEventDebug
     public int? LastRequestedDay { get; set; }
     public string? EventTitle { get; set; }
     public string? InteractionType { get; set; }
+    public string? EventVariant { get; set; }
 }
 
 public enum DayContentStatus { Idle, Pending, Success, Failed }
@@ -70,6 +139,11 @@ public sealed class GameStateData
     public string? LoadoutError { get; set; }
     public GlobalResources Resources { get; set; } = new();
     public List<CharacterState> Characters { get; set; } = new();
+    public List<string> PendingSystemHighlights { get; set; } = new();
+    public TeacherType? SelectedTeacherType { get; set; }
+    public StudySystemState StudyState { get; set; } = new();
+    public ExamResult? PendingExamResult { get; set; }
+    public bool PendingExileRequired { get; set; }
     public InventoryState Inventory { get; set; } = new();
     public List<PetState> Pets { get; set; } = new();
     public Dictionary<string, int> Endings { get; set; } = new();

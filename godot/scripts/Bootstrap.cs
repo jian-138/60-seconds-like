@@ -43,7 +43,7 @@ public partial class Bootstrap : Control
     private void HandleSave()
     {
         var gs = GameState.Instance!;
-        if (gs.Game is not null) SaveManager.Instance?.SaveGame(gs.Game);
+        gs.SaveCurrentGame();
         RefreshView("已保存");
     }
 
@@ -74,7 +74,7 @@ public partial class Bootstrap : Control
     {
         var gs = GameState.Instance!;
         var game = gs.Game ?? GameEngine.CreateInitialGame(LlmMode.Enabled);
-        var candidate = GetHome(game).FirstOrDefault(c => c.Id == "tiezhu") ?? GetHome(game).FirstOrDefault();
+        var candidate = GetHome(game).FirstOrDefault(c => c.Id == DeepSea.Data.BootstrapData.MaTengId) ?? GetHome(game).FirstOrDefault();
         gs.Game = GameEngine.ApplyExpeditionPlan(game, new ExpeditionPlan { Enabled = candidate is not null, CharacterId = candidate?.Id, ItemIds = game.Inventory.Items.Where(i => i.Owned).Take(2).Select(i => i.Id).ToList() });
         gs.Game.Phase = GamePhase.Expedition; gs.Game.Ui.ActiveOverlay = GameOverlay.Expedition;
         gs.EmitSignal(GameState.SignalName.StateChanged);

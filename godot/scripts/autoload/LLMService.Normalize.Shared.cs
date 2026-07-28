@@ -175,6 +175,7 @@ public partial class LLMService
                 Thirst = CoerceNumberValue(GetElement(item, "thirst")),
                 Sick = CoerceNumberValue(GetElement(item, "sick")),
                 Mood = CoerceNumberValue(GetElement(item, "mood")),
+                Mutated = CoerceBooleanValue(FirstElement(item, "mutated", "isMutated", "is_mutated")),
             });
         }
         return effects;

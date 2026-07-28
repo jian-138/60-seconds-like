@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyExpeditionPlan,
   applySupplySelection,
   applyFreeTextJudgement,
+  buildDiaryReport,
   createInitialGame,
   pickEventForState,
   resolveEventChoice,
   resolveFreeTextJudgement,
-} from "@/lib/gameEngine";
+} from "@/lib/engine";
 import { generateDayEvent, judgeFreeText } from "@/lib/llm";
 import type { ActiveEvent, FreeTextJudgement, GameState, SupplySelection } from "@/types/game";
 
@@ -147,6 +149,38 @@ describe("gameEngine", () => {
     expect(updated.ui.freeTextJudgement?.passed).toBe(true);
   });
 
+  it("marks carried expedition items unavailable until the explorer returns", () => {
+    const state = createInitialGame("disabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    const carried = state.inventory.items.find((item) => item.name === "测试拖鞋");
+    if (carried) carried.owned = true;
+
+    const planned = applyExpeditionPlan(state, {
+      enabled: true,
+      characterId: state.characters[0].id,
+      itemIds: ["测试拖鞋"],
+    });
+
+    expect(planned.characters[0].state).toBe("away");
+    expect(planned.expedition?.itemIds).toEqual(["测试拖鞋"]);
+    expect(planned.inventory.items.find((item) => item.name === "测试拖鞋")?.owned).toBe(false);
+    expect(planned.inventory.items.find((item) => item.name === "测试拖鞋")?.sourceLabel).toContain("外出携带");
+  });
+
+  it("ends the game when a random ending line reaches threshold during diary resolution", () => {
+    const state = createInitialGame("disabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.day = 5;
+    state.endings.random_1 = 10;
+    state.endingLines = [
+      { endingKey: "random_1", name: "永久留校", theme: "广播宣布所有人自动续读一年。", isFixed: false },
+    ];
+
+    const updated = buildDiaryReport(state);
+
+    expect(updated.phase).toBe("game_over");
+    expect(updated.currentEnding).toBe("《永久留校》");
+    expect(updated.report.summary).toContain("永久留校");
+  });
+
   it("breaks narrative chain on wrong choice", () => {
     const state = createInitialGame("disabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
     state.phase = "event";
@@ -186,6 +220,18 @@ describe("gameEngine", () => {
 
     expect(updated.narrativeChain).toBeNull();
     expect(updated.history[0]?.result.includes("事件链当场断裂")).toBe(true);
+  });
+
+  it("requires a DeepSeek API key for generated day events", async () => {
+    const env = import.meta.env as Record<string, unknown>;
+    const previousKey = env.VITE_DEEPSEEK_API_KEY;
+    env.VITE_DEEPSEEK_API_KEY = "";
+
+    const state = createInitialGame("enabled", TEST_INITIAL_ITEMS, { ...TEST_PET });
+    state.day = 2;
+    await expect(generateDayEvent(state)).rejects.toMatchObject({ code: "missing_api_key" });
+
+    env.VITE_DEEPSEEK_API_KEY = previousKey;
   });
 
   it("accepts punctuation in generated labels when validating day events", async () => {

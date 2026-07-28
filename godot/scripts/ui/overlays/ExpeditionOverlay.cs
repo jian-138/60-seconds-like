@@ -1,5 +1,6 @@
 using Godot;
 using DeepSea.Autoload;
+using DeepSea.Engine;
 using DeepSea.Types;
 
 namespace DeepSea.UI.Overlays;
@@ -30,19 +31,28 @@ public static class ExpeditionOverlay
             return;
         }
 
-        if (!game.ExpeditionPrepared)
+        if (game.ExpeditionPrepared)
         {
-            info.Text = "今天是否为明天的外出探索做准备？";
-            vbox.AddChild(MakeBtnRow(
-                ("是，准备", () => GameState.Instance?.SetExpeditionPreparation(true)),
-                ("否，跳过", () => GameState.Instance?.SkipExpedition())));
+            var preparedName = expedition is null
+                ? "探索队"
+                : game.Characters.FirstOrDefault(c => c.Id == expedition.CharacterId)?.Name ?? "探索队";
+            info.Text = $"{preparedName} 已完成今天的探索准备。事件结束进入第 {game.Day + 1} 天后才会出发。";
+            vbox.AddChild(MakeBtnRow(("取消明日探索", () => GameState.Instance?.SkipExpedition())));
             return;
         }
 
-        info.Text = "昨天已经准备完毕，今天是否外出探索？";
+        var explorers = game.Characters.Where(c => GameEngine.CanStudentExploreToday(game, c)).ToList();
+        if (explorers.Count == 0)
+        {
+            info.Text = "今天没有学生在学习阶段选择探索，或可探索学生被禁足。";
+            vbox.AddChild(MakeBtnRow(("跳过探索", () => GameState.Instance?.SkipExpedition())));
+            return;
+        }
+
+        info.Text = "今天准备探索，事件结束后进入明天才会出发。可选择学习阶段标记为 Explore 的学生。";
         vbox.AddChild(MakeBtnRow(
-            ("是，出发", () => ShowConfig(overlay, game)),
-            ("否，跳过", () => GameState.Instance?.SkipExpedition())));
+            ("准备明日探索", () => ShowConfig(overlay, game)),
+            ("跳过探索", () => GameState.Instance?.SkipExpedition())));
     }
 
     private static void ShowConfig(Control overlay, GameStateData game)
@@ -57,21 +67,22 @@ public static class ExpeditionOverlay
             toRemove.Add(child);
         }
         foreach (var c in toRemove) c.QueueFree();
-        foreach (var c in toRemove) c.QueueFree();
 
-        info.Text = "配置探索队伍";
+        info.Text = "准备明日探索队伍";
 
         string? selectedChar = null;
         var selectedItems = new HashSet<string>();
+        var biologyFieldObservation = false;
         Button? confirmBtn = null;
+        CheckBox? biologyCheck = null;
 
         // Character selection
         vbox.AddChild(new HSeparator());
-        vbox.AddChild(new Label { Text = "选择探索者：" });
+        vbox.AddChild(new Label { Text = "选择明天的探索者：" });
         var charBox = new HBoxContainer();
         var charBtns = new List<Button>();
 
-        foreach (var ch in game.Characters.Where(c => c.State == CharacterLocation.Home))
+        foreach (var ch in game.Characters.Where(c => GameEngine.CanStudentExploreToday(game, c)))
         {
             var btn = new Button
             {
@@ -85,7 +96,18 @@ public static class ExpeditionOverlay
                 {
                     selectedChar = ch.Id;
                     foreach (var b in charBtns) { if (b != btn) b.ButtonPressed = false; }
+                    if (biologyCheck is not null) biologyCheck.Disabled = false;
                     if (confirmBtn is not null) confirmBtn.Disabled = false;
+                }
+                else if (selectedChar == ch.Id)
+                {
+                    selectedChar = null;
+                    if (biologyCheck is not null)
+                    {
+                        biologyCheck.ButtonPressed = false;
+                        biologyCheck.Disabled = true;
+                    }
+                    if (confirmBtn is not null) confirmBtn.Disabled = true;
                 }
             };
             charBtns.Add(btn);
@@ -94,10 +116,10 @@ public static class ExpeditionOverlay
         vbox.AddChild(charBox);
 
         // Item selection (0-2)
-        var ownedItems = game.Inventory.Items.Where(i => i.Owned).ToList();
+        var ownedItems = game.Inventory.Items.Where(i => i.Owned && i.Usable && !i.Damaged && !i.Consumed && !i.CarriedAway).ToList();
         if (ownedItems.Count > 0)
         {
-            vbox.AddChild(new Label { Text = "携带道具（可选 0-2 件）：" });
+            vbox.AddChild(new Label { Text = "为明天准备携带道具（可选 0-2 件）：" });
             var itemBox = new HBoxContainer();
             foreach (var item in ownedItems)
             {
@@ -112,12 +134,29 @@ public static class ExpeditionOverlay
             vbox.AddChild(itemBox);
         }
 
+        if (game.SelectedTeacherType == TeacherType.Biology)
+        {
+            biologyCheck = new CheckBox
+            {
+                Text = "顾迟：生物考察指导（降低风险，归来后增加观察收益）",
+                Disabled = true,
+            };
+            biologyCheck.Toggled += on => biologyFieldObservation = on;
+            vbox.AddChild(biologyCheck);
+        }
+
+        vbox.AddChild(new Label
+        {
+            Text = "确认后只完成准备；今天的事件结束后，探索者和道具才会在明天出发。",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        });
+
         // Back + Confirm buttons
         var btnRow = new HBoxContainer();
         btnRow.AddChild(new Button { Text = "返回" });
         btnRow.GetChild<Button>(0).Pressed += () => Refresh(overlay, game);
 
-        confirmBtn = new Button { Text = "确认出发", Disabled = true };
+        confirmBtn = new Button { Text = "确认准备（明天出发）", Disabled = true };
         confirmBtn.Pressed += () =>
         {
             GameState.Instance?.ConfirmExpedition(new ExpeditionPlan
@@ -125,6 +164,7 @@ public static class ExpeditionOverlay
                 Enabled = true,
                 CharacterId = selectedChar,
                 ItemIds = selectedItems.ToList(),
+                BiologyFieldObservation = biologyFieldObservation,
             });
         };
         btnRow.AddChild(confirmBtn);

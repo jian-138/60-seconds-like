@@ -1,76 +1,27 @@
 import { create } from "zustand";
-import { buildInitialRandomInventoryItems, buildInventoryItem, fixedDay1Event } from "@/data/gameData";
 import {
   applyExpeditionPlan,
   applySupplySelection,
   buildDebugSnapshot,
   createInitialGame,
-  createNarrativeChain,
-  formatResourceStock,
-  pickEventForState,
   resolveEventChoice,
   resolveFreeTextJudgement,
-} from "@/lib/gameEngine";
+} from "@/lib/engine";
 import { clearGameState, loadGameState, saveGameState } from "@/lib/save";
-import type { DayEventDebug, ExpeditionPlan, GameOverlay, GameState, LlmGeneratedEvent, LoadingReason, SupplySelection } from "@/types/game";
-
-type AppScreen = "cover" | "loading" | "main";
-
-type LoadingFailure = {
-  title: string;
-  message: string;
-  detail: string | null;
-};
-
-type RetryContext =
-  | { kind: "new_game" }
-  | { kind: "day_transition"; game: GameState }
-  | { kind: "free_text"; text: string; triggerChain: boolean; game: GameState }
-  | { kind: "load_save"; game: GameState }
-  | null;
-
-type PreparedLoadout = {
-  items: string[];
-  pet: GameState["pets"][number];
-  ok: boolean;
-  reason: string | null;
-  status: GameState["loadoutStatus"];
-};
-
-type LlmModule = typeof import("@/lib/llm");
-type LlmGenerationErrorLike = Error & {
-  code: string;
-  detail: string | null;
-};
-
-const MIN_LOADING_MS = 800;
-let llmModulePromise: Promise<LlmModule> | null = null;
-
-function loadLlmModule() {
-  // Cache the dynamic import so every LLM entrypoint shares one module instance.
-  if (!llmModulePromise) {
-    llmModulePromise = import("@/lib/llm");
-  }
-  return llmModulePromise;
-}
-
-function isLlmGenerationError(error: unknown): error is LlmGenerationErrorLike {
-  return (
-    error instanceof Error
-    && error.name === "LlmGenerationError"
-    && typeof (error as { code?: unknown }).code === "string"
-    && "detail" in (error as object)
-  );
-}
-
-function createLlmGenerationError(code: string, message: string, detail: string | null): LlmGenerationErrorLike {
-  const error = new Error(message) as LlmGenerationErrorLike;
-  error.name = "LlmGenerationError";
-  error.code = code;
-  error.detail = detail;
-  return error;
-}
-
+import {
+  applyPreparedLoadout,
+  createDayEventFailureDebug,
+  createPoolPlaceholderSlots,
+  enterEventPhase,
+  loadLlmModule,
+  normalizeLoadedGame,
+  prepareDayEvent,
+  runDiaryEnhancement,
+  toLoadingFailure,
+  waitForMinimumLoading,
+} from "@/store/gameStore/runtime";
+import type { ExpeditionPlan, GameOverlay, GameState, LlmGeneratedEvent, LoadingReason, SupplySelection } from "@/types/game";
+import type { AppScreen, LoadingFailure, RetryContext } from "@/store/gameStore/runtime";
 
 type GameStore = {
   screen: AppScreen;
@@ -105,196 +56,7 @@ function persist(game: GameState) {
   return game;
 }
 
-async function waitForMinimumLoading(startedAt: number) {
-  const elapsed = Date.now() - startedAt;
-  const remaining = MIN_LOADING_MS - elapsed;
-  if (remaining > 0) {
-    await new Promise((resolve) => window.setTimeout(resolve, remaining));
-  }
-}
-
-function createIdleDayEventDebug(): DayEventDebug {
-  return {
-    source: "idle",
-    status: "idle",
-    reason: null,
-    detail: null,
-    attempts: 0,
-    lastRequestedDay: null,
-    eventTitle: null,
-    interactionType: null,
-  };
-}
-
-function createFixedDay1EventDebug(): DayEventDebug {
-  return {
-    source: "idle",
-    status: "idle",
-    reason: "fixed_day1_event",
-    detail: "Day 1 使用静态开篇事件。",
-    attempts: 0,
-    lastRequestedDay: 1,
-    eventTitle: fixedDay1Event.title,
-    interactionType: fixedDay1Event.interactionType,
-  };
-}
-
-function toLoadingFailure(title: string, error: unknown): LoadingFailure {
-  if (isLlmGenerationError(error)) {
-    return {
-      title,
-      message: error.message,
-      detail: error.detail,
-    };
-  }
-  const message = error instanceof Error ? error.message : String(error);
-  return {
-    title,
-    message,
-    detail: null,
-  };
-}
-
-function runDiaryEnhancement(game: GameState, set: (fn: (store: GameStore) => Partial<GameStore>) => void) {
-  void loadLlmModule()
-    .then(({ enhanceDiaryCopy }) => enhanceDiaryCopy(game.report, game))
-    .then((text) => {
-      if (!text) return;
-      set((store) => {
-        if (store.game.day !== game.day || store.game.phase !== "diary") return {};
-        return {
-          game: persist({
-            ...store.game,
-            ui: {
-              ...store.game.ui,
-              diaryEnhanced: text,
-            },
-          }),
-        };
-      });
-    })
-    .catch((error) => {
-      console.warn("[runDiaryEnhancement] skipped", error);
-    });
-}
-
-async function prepareDayEvent(game: GameState) {
-  if (game.day === 1) {
-    return {
-      event: fixedDay1Event,
-      debug: createFixedDay1EventDebug(),
-    };
-  }
-  if (game.llmMode !== "enabled") {
-    throw createLlmGenerationError("llm_disabled", "当前对局未开启 LLM，无法生成当天事件。", "请先在封面开启 LLM 模式。");
-  }
-  const { generateDayEvent } = await loadLlmModule();
-  return generateDayEvent(game, game.narrativeChain);
-}
-
-function applyPreparedLoadout(game: GameState, prepared: PreparedLoadout) {
-  const randomItems = buildInitialRandomInventoryItems(prepared.items, game.resources.medkit);
-  return {
-    ...game,
-    itemsGenerated: prepared.ok,
-    loadoutStatus: prepared.status,
-    loadoutError: prepared.reason,
-    inventory: {
-      items: [...game.inventory.items.filter((item) => item.kind !== "random"), ...randomItems],
-    },
-    pets: [game.pets[0], prepared.pet],
-    report: {
-      ...game.report,
-      highlights: [
-        `初始库存：${formatResourceStock("food", game.resources.food)}，${formatResourceStock("water", game.resources.water)}`,
-        `固定道具：${game.inventory.items.filter((item) => item.kind !== "random" && item.owned).map((item) => item.name).join("、")}`,
-        prepared.ok
-          ? `随机道具示例：${prepared.items.slice(0, 3).join("、")}`
-          : prepared.status === "disabled"
-            ? `随机道具示例：${prepared.items.slice(0, 3).join("、")}（本局使用校内备份物资）`
-            : `随机道具示例：${prepared.items.slice(0, 3).join("、")}（本局由校内备份清单接管）`,
-      ],
-    },
-  };
-}
-
 const fallbackGame = createInitialGame("enabled", [], undefined);
-
-function normalizeLoadedGame(game: GameState | null | undefined) {
-  if (!game) return null;
-  const inventoryItems =
-    "items" in game.inventory && Array.isArray(game.inventory.items)
-      ? game.inventory.items
-      : [
-          ...((game.inventory as unknown as { randomItems?: string[] }).randomItems ?? []).map((name) => buildInventoryItem(name)),
-          ...((game.inventory as unknown as { fixedItems?: string[] }).fixedItems ?? []).map((name) =>
-            buildInventoryItem(name, {
-              kind: name === "医疗箱" ? "medical" : "fixed",
-              owned: name === "医疗箱" ? Boolean(game.resources?.medkit) : true,
-              sourceLabel: "初始获得",
-            }),
-          ),
-        ];
-  const hasGeneratedItems = inventoryItems.some((item) => item.kind === "random" && item.owned);
-  const normalizedLoadoutStatus = game.loadoutStatus === "disabled" ? (hasGeneratedItems ? "ready" : "pending") : game.loadoutStatus;
-  return {
-    ...game,
-    llmMode: "enabled" as const,
-    expeditionPrepared: game.expeditionPrepared ?? false,
-    dayContentLoading: game.dayContentLoading ?? false,
-    dayEventDebug: game.dayEventDebug ?? createIdleDayEventDebug(),
-    itemsGenerated: game.itemsGenerated ?? hasGeneratedItems,
-    loadoutStatus: normalizedLoadoutStatus ?? (hasGeneratedItems ? "ready" : "pending"),
-    loadoutError: game.loadoutError ?? null,
-    narrativeChain: game.narrativeChain ?? null,
-    inventory: {
-      items: inventoryItems,
-    },
-    ui: {
-      activeOverlay: game.ui?.activeOverlay ?? (game.phase === "game_over" ? "game_over" : game.phase),
-      hasUnreadDiary: game.ui?.hasUnreadDiary ?? game.phase === "diary",
-      selectedCharacterId: game.ui?.selectedCharacterId ?? null,
-      debugOpen: game.ui?.debugOpen ?? false,
-      diaryEnhanced: game.ui?.diaryEnhanced ?? null,
-      eventEnhanced: game.ui?.eventEnhanced ?? null,
-      freeTextJudgement: game.ui?.freeTextJudgement ?? null,
-    },
-  };
-}
-
-function enterEventPhase(game: GameState, pendingDayEvent: LlmGeneratedEvent | null) {
-  const currentEvent = pickEventForState(game, pendingDayEvent);
-  const narrativeChain =
-    currentEvent &&
-    !game.narrativeChain &&
-    currentEvent.chain?.isPartOfChain &&
-    currentEvent.chain.arcId &&
-    currentEvent.chain.arcTheme &&
-    currentEvent.chain.totalEventsInArc
-      ? createNarrativeChain(
-          {
-            arcId: currentEvent.chain.arcId,
-            theme: currentEvent.chain.arcTheme,
-            maxDays: currentEvent.chain.totalEventsInArc,
-          },
-          game,
-        )
-      : game.narrativeChain;
-
-  return persist({
-    ...game,
-    phase: "event",
-    currentEvent,
-    narrativeChain,
-    ui: {
-      ...game.ui,
-      activeOverlay: "event",
-      eventEnhanced: null,
-      freeTextJudgement: null,
-      selectedCharacterId: null,
-    },
-  });
-}
 
 export const useGameStore = create<GameStore>((set, get) => ({
   screen: "cover",
@@ -306,7 +68,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   debugSeed: Date.now(),
 
   startNewGame: async () => {
-    const baseGame = persist(createInitialGame("enabled", [], undefined));
+    const baseGame = createInitialGame("enabled", [], undefined);
     const startedAt = Date.now();
     set({
       screen: "loading",
@@ -318,18 +80,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
       debugSeed: Date.now(),
     });
     try {
-      const { generateInitialLoadout } = await loadLlmModule();
-      const loadout = await generateInitialLoadout();
-      const preparedLoadout: PreparedLoadout = {
+      const { generateInitialLoadout, generateRandomEndingLines } = await loadLlmModule();
+      const [loadout, endingLines] = await Promise.all([
+        generateInitialLoadout(),
+        generateRandomEndingLines(),
+      ]);
+      const preparedLoadout = {
         items: loadout.items,
         pet: loadout.pet,
         ok: true,
         reason: null,
-        status: "ready",
+        status: "ready" as const,
       };
-      const dayEvent = await prepareDayEvent(baseGame);
+      const slots = createPoolPlaceholderSlots(endingLines);
+      const enriched = {
+        ...baseGame,
+        endingLines,
+        endingEventSlots: slots,
+      };
+      const dayEvent = await prepareDayEvent(enriched);
       const readyGame = persist({
-        ...applyPreparedLoadout(baseGame, preparedLoadout),
+        ...applyPreparedLoadout(enriched, preparedLoadout),
+        ...dayEvent.gameMutation,
         dayEventDebug: dayEvent.debug,
       });
       await waitForMinimumLoading(startedAt);
@@ -346,25 +118,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
           debugSeed: Date.now(),
         };
       });
-      runDiaryEnhancement(readyGame, set);
+      runDiaryEnhancement(readyGame, persist, set);
     } catch (error) {
       console.error("[startNewGame] failed", error);
       const failure = toLoadingFailure("新游戏初始化失败", error);
-      baseGame.dayEventDebug = {
-        source: "error",
-        status: "failed",
-        reason: isLlmGenerationError(error) ? error.code : "new_game_failed",
-        detail: failure.detail ?? failure.message,
-        attempts: 0,
-        lastRequestedDay: 1,
-        eventTitle: null,
-        interactionType: null,
-      };
+      baseGame.dayEventDebug = createDayEventFailureDebug(baseGame, error, failure, "new_game_failed");
       set((store) => {
         if (store.screen !== "loading" || store.loadingReason !== "new_game") return {};
         return {
           loadingError: failure,
-          game: persist(baseGame),
+          game: baseGame,
           pendingDayEvent: null,
         };
       });
@@ -463,7 +226,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         selectedCharacterId: null,
       },
     });
-    const next = enterEventPhase(base, get().pendingDayEvent);
+    const next = persist(enterEventPhase(base, get().pendingDayEvent));
     set({ game: next, pendingDayEvent: null });
   },
 
@@ -476,13 +239,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
         selectedCharacterId: null,
       },
     });
-    const next = enterEventPhase(base, get().pendingDayEvent);
+    const next = persist(enterEventPhase(base, get().pendingDayEvent));
     set({ game: next, pendingDayEvent: null });
   },
 
   confirmExpedition: (plan) => {
     const planned = applyExpeditionPlan(get().game, plan);
-    const next = enterEventPhase(planned, get().pendingDayEvent);
+    const next = persist(enterEventPhase(planned, get().pendingDayEvent));
     set({ game: next, pendingDayEvent: null });
   },
 
@@ -513,7 +276,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const preparedDayEvent = await prepareDayEvent(next);
       await waitForMinimumLoading(startedAt);
       set((store) => {
-        if (store.screen !== "loading" || store.loadingReason !== "day_transition" || store.game.day !== next.day) return {};
+        if (store.screen !== "loading" || store.loadingReason !== "day_transition") return {};
         return {
           screen: "main",
           loadingReason: null,
@@ -522,30 +285,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
           pendingDayEvent: preparedDayEvent.event,
           game: persist({
             ...next,
+            ...preparedDayEvent.gameMutation,
             dayEventDebug: preparedDayEvent.debug,
           }),
         };
       });
-      runDiaryEnhancement(next, set);
+      runDiaryEnhancement(next, persist, set);
     } catch (error) {
       console.error("[resolveEvent] failed to prepare next day event", error);
       const failure = toLoadingFailure(`Day ${next.day} 事件生成失败`, error);
       set((store) => {
-        if (store.screen !== "loading" || store.loadingReason !== "day_transition" || store.game.day !== next.day) return {};
+        if (store.screen !== "loading" || store.loadingReason !== "day_transition") return {};
         return {
           loadingError: failure,
           game: persist({
             ...next,
-            dayEventDebug: {
-              source: "error",
-              status: "failed",
-              reason: isLlmGenerationError(error) ? error.code : "day_event_failed",
-              detail: failure.detail ?? failure.message,
-              attempts: 0,
-              lastRequestedDay: next.day,
-              eventTitle: null,
-              interactionType: null,
-            },
+            dayEventDebug: createDayEventFailureDebug(next, error, failure, "day_event_failed"),
           }),
         };
       });
@@ -596,13 +351,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         loadingError: failure,
         game: persist({
           ...store.game,
-          dayEventDebug: {
-            ...store.game.dayEventDebug,
-            source: "error",
-            status: "failed",
-            reason: isLlmGenerationError(error) ? error.code : "free_text_failed",
-            detail: failure.detail ?? failure.message,
-          },
+          dayEventDebug: createDayEventFailureDebug(store.game, error, failure, "free_text_failed"),
         }),
       }));
     }
@@ -610,6 +359,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   confirmFreeTextJudgement: async (text) => {
     const next = persist(resolveFreeTextJudgement(get().game, text));
+    if (next.phase !== "diary" && next.phase !== "game_over") {
+      console.error("[confirmFreeTextJudgement] resolveFreeTextJudgement did not advance phase", {
+        phase: next.phase,
+        day: next.day,
+      });
+      set({
+        screen: "main",
+        loadingReason: null,
+        loadingError: {
+          title: "事件结算失败",
+          message: "事件未能正常结算，请重试。",
+          detail: `当前阶段: ${next.phase}`,
+        },
+        game: next,
+        pendingDayEvent: null,
+      });
+      return;
+    }
     if (next.phase === "game_over") {
       set({
         screen: "main",
@@ -635,7 +402,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const preparedDayEvent = await prepareDayEvent(next);
       await waitForMinimumLoading(startedAt);
       set((store) => {
-        if (store.screen !== "loading" || store.loadingReason !== "day_transition" || store.game.day !== next.day) return {};
+        if (store.screen !== "loading" || store.loadingReason !== "day_transition") return {};
         return {
           screen: "main",
           loadingReason: null,
@@ -644,30 +411,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
           pendingDayEvent: preparedDayEvent.event,
           game: persist({
             ...next,
+            ...preparedDayEvent.gameMutation,
             dayEventDebug: preparedDayEvent.debug,
           }),
         };
       });
-      runDiaryEnhancement(next, set);
+      runDiaryEnhancement(next, persist, set);
     } catch (error) {
       console.error("[confirmFreeTextJudgement] failed to prepare next day event", error);
       const failure = toLoadingFailure(`Day ${next.day} 事件生成失败`, error);
       set((store) => {
-        if (store.screen !== "loading" || store.loadingReason !== "day_transition" || store.game.day !== next.day) return {};
+        if (store.screen !== "loading" || store.loadingReason !== "day_transition") return {};
         return {
           loadingError: failure,
           game: persist({
             ...next,
-            dayEventDebug: {
-              source: "error",
-              status: "failed",
-              reason: isLlmGenerationError(error) ? error.code : "day_event_failed",
-              detail: failure.detail ?? failure.message,
-              attempts: 0,
-              lastRequestedDay: next.day,
-              eventTitle: null,
-              interactionType: null,
-            },
+            dayEventDebug: createDayEventFailureDebug(next, error, failure, "day_event_failed"),
           }),
         };
       });
@@ -717,9 +476,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const preparedDayEvent = await prepareDayEvent(saved);
       const hydratedGame = persist({
         ...saved,
+        ...preparedDayEvent.gameMutation,
         dayEventDebug: preparedDayEvent.debug,
       });
-      const readyGame = hydratedGame.phase === "event" ? enterEventPhase(hydratedGame, preparedDayEvent.event) : hydratedGame;
+      const readyGame = hydratedGame.phase === "event" ? persist(enterEventPhase(hydratedGame, preparedDayEvent.event)) : hydratedGame;
       await waitForMinimumLoading(startedAt);
       set((store) => {
         if (store.screen !== "loading" || store.loadingReason !== "day_transition") return {};
@@ -734,7 +494,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         };
       });
       if (readyGame.phase === "diary") {
-        runDiaryEnhancement(readyGame, set);
+        runDiaryEnhancement(readyGame, persist, set);
       }
     } catch (error) {
       console.error("[loadFromSave] failed", error);
@@ -745,16 +505,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           loadingError: failure,
           game: persist({
             ...saved,
-            dayEventDebug: {
-              source: "error",
-              status: "failed",
-              reason: isLlmGenerationError(error) ? error.code : "load_save_failed",
-              detail: failure.detail ?? failure.message,
-              attempts: 0,
-              lastRequestedDay: saved.day,
-              eventTitle: null,
-              interactionType: null,
-            },
+            dayEventDebug: createDayEventFailureDebug(saved, error, failure, "load_save_failed"),
           }),
         };
       });
@@ -788,10 +539,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
           pendingDayEvent: preparedDayEvent.event,
           game: persist({
             ...retryContext.game,
+            ...preparedDayEvent.gameMutation,
             dayEventDebug: preparedDayEvent.debug,
           }),
         });
-        runDiaryEnhancement(retryContext.game, set);
+        runDiaryEnhancement(retryContext.game, persist, set);
       } catch (error) {
         console.error("[retryLoading/day_transition] failed", error);
         const failure = toLoadingFailure(`Day ${retryContext.game.day} 事件生成失败`, error);
@@ -799,16 +551,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           loadingError: failure,
           game: persist({
             ...retryContext.game,
-            dayEventDebug: {
-              source: "error",
-              status: "failed",
-              reason: isLlmGenerationError(error) ? error.code : "day_event_failed",
-              detail: failure.detail ?? failure.message,
-              attempts: 0,
-              lastRequestedDay: retryContext.game.day,
-              eventTitle: null,
-              interactionType: null,
-            },
+            dayEventDebug: createDayEventFailureDebug(retryContext.game, error, failure, "day_event_failed"),
           }),
         });
       }
