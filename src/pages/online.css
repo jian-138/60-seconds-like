@@ -1,0 +1,14 @@
+.sea.shade.connection{position:fixed;inset:0;z-index:30;min-height:0;background:#020d18cc}
+.connection input{width:100%;background:#fff9;border:1px solid #81663d;padding:12px}
+.game .stores b{font: bold 15px var(--type);white-space:nowrap}
+.game .stores{gap:18px}
+.paper .picks small{white-space:nowrap}
+@media(max-width:760px){.game .stores b{font-size:11px}.game .stores{gap:7px}.game .stores svg{width:14px}.game .tools{gap:1px}.cover .tools button{font-size:12px}.cover .tools button:nth-child(2) svg{display:none}.cover .crest span{display:none}}
+@media(max-width:385px){.game .tools .tool:last-child{display:none}.cover .crest small{display:none}.cover .tools{gap:3px}}
+@media(min-width:761px){
+  .page.phase-supply{padding:18px 26px;gap:11px}
+  .page.phase-supply .allot>div{padding:7px 0}
+  .page.phase-supply h2{font-size:38px}
+  .page.phase-supply>small{font-size:13px}
+}
+@media(max-width:760px){.game header .stores span{display:none}}

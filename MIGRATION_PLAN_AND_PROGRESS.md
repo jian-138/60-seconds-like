@@ -98,7 +98,7 @@ cover_screen.tscn
 - 事件结算后不再全屏等待下一天 LLM 事件；Godot 会先回到主场景日记阶段，并后台预取当前 day 事件。
 - 事件阶段若预取仍在进行，会在事件覆盖层显示生成中/刷新状态；预取失败显示中文错误和当前 day 重试入口。
 - 新游戏初始化中开局物资和 Day 1 事件已并行请求。
-- 运行时协议名已从 `ITEM_SELECT` 同步为 `SELECT`，事件分类从旧 `EXPEDITION` 同步为 `MAP_RELATED`；normalize 保留旧名兼容输入。
+
 
 ### 原版式探索、物品与交易骨架
 
@@ -133,8 +133,8 @@ dotnet build .\DeepSea.csproj -v:minimal /nr:false
    - 非中文道具名过滤并触发 compact retry。
    - 超时、JSON 不可修复、缺 key 的 retry UI。
 2. 深化探索玩法：
-   - 明确地图单位、区域移动和地图内遭遇展示方式。
-   - 将当前探索规则骨架接入更完整的地图层。
+
+   - 验证文字外出角色与道具的隔离和归还。
    - 补探索归来开局页，区分公开摘要与未公开遭遇正文。
 3. 补齐宠物闭环：
    - 领养前置次数。
@@ -154,6 +154,6 @@ dotnet build .\DeepSea.csproj -v:minimal /nr:false
 - LLM 是当前优先实现路径，但不是永恒不可讨论的产品硬依赖。
 - LLM 输出只能提供语义内容，不能直接修改本地状态。
 - 玩家可见文本必须中文。
-- `RESOURCE_PICK` 是正式交互类型，支持三选一资源与自由文本裁定。
+- `RESOURCE_PICK` 是正式交互类型，支持动态物资候选与自由文本裁定。
 - Food/Water 当前使用直接可分配“份数”模型。
 - Godot 为当前实现主线；Web 仅作参考。
